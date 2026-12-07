@@ -1,0 +1,41 @@
+[project]
+name = "dspstudio"
+version = "0.1.0"
+description = "数字信号处理课程设计：视频采样、频谱分析与数字滤波。"
+readme = "README.md"
+authors = [
+    { name = "00zero-zero", email = "200731843+00zero-zero@users.noreply.github.com" }
+]
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "av>=19.0.2",
+    "numpy>=2.5.5",
+    "matplotlib",
+    "pyqtgraph>=0.14.0",
+    "pyside6>=6.12.1",
+    "scipy>=1.18.1",
+    "scikit-image>=0.26.0",
+    "pywavelets>=1.10.0",
+    "python-docx>=1.2.0",
+]
+
+[project.optional-dependencies]
+neural = ["torch==2.6.0+cpu"]
+
+[project.scripts]
+dspstudio = "dspstudio:main"
+
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv]
+environments = ["sys_platform == 'win32' or sys_platform == 'linux'"]
