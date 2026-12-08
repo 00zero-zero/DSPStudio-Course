@@ -1,5 +1,8 @@
 """图形界面后台任务；视频预览仅保留最新一帧待显示数据。"""
 from contextlib import ExitStack
+from concurrent.futures import ThreadPoolExecutor
+from types import SimpleNamespace
+import os
 from threading import Condition, Event
 from pathlib import Path
 
@@ -8,7 +11,7 @@ from PySide6.QtCore import QThread, Signal
 
 from ..operators.analysis import spatial_spectrum
 from ..video import PreviewReader
-from ..execution import Cancelled
+from ..execution import Cancelled, ExecutionPlan
 from ..pipeline import process
 
 
@@ -225,6 +228,8 @@ class LiveWorker(QThread):
         from ..realtime import LiveProcessor, LiveRecording, spectrum
 
         processor = recording = None
+        pool = None
+        workers = 1
         spec = config = None
         previous = -1
         last_spectrum = 0.0
@@ -238,9 +243,11 @@ class LiveWorker(QThread):
             self.outputs += 1
             now = perf_counter()
             if now - last_spectrum >= 0.15 or last_spectra is None:
-                last_spectra = (spectrum(frame.rgb, 1), spectrum(rgb, config.spatial_factor))
+                original_spectrum = spectrum(frame.rgb, 1)
+                last_spectra = (original_spectrum, original_spectrum if rgb is frame.rgb
+                                else spectrum(rgb, config.spatial_factor))
                 last_spectrum = now
-            self.publish((frame.rgb, rgb, last_spectra, metrics, now - frame.arrival))
+            self.publish((frame.rgb, rgb, last_spectra, metrics, perf_counter() - frame.arrival))
 
         def flush():
             nonlocal processor
@@ -274,22 +281,46 @@ class LiveWorker(QThread):
                     spec = config = None
                     previous = -1
                     continue
-                if target != spec or settings != config or frame.index != previous + 1:
+                discontinuity = frame.index != previous + 1 and (
+                    settings.temporal_factor > 1 or settings.time_denoiser != "None")
+                if target != spec or settings != config or discontinuity:
                     flush()
                     if target != spec:
                         close_recording("正常结束")
                         spec = target
                     config = settings
                     processor = LiveProcessor(config)
+                    height, width = frame.rgb.shape[:2]
+                    workers = ExecutionPlan.choose(SimpleNamespace(width=width, height=height), config).workers
                     last_spectra = None
                 if spec is not None and recording is None:
                     recording = LiveRecording(spec, frame, config)
-                if recording is not None:
-                    recording.input(frame, config)
-                self.processed += 1
-                previous = frame.index
-                for output in processor.push(frame):
-                    emit(output)
+                batch = [frame]
+                # 只消费已到达且同配置的连续帧，不为了凑批等待新输入。
+                # 并行度沿用离线执行计划；时间窗口与编码保持严格输入顺序。
+                if not processor.identity and workers > 1:
+                    with self.condition:
+                        while self.queue and len(batch) < workers:
+                            upcoming, settings, target = self.queue[0]
+                            if (upcoming is None or settings != config or target != spec
+                                    or upcoming.index != batch[-1].index + 1):
+                                break
+                            self.queue.popleft()
+                            self.bytes -= upcoming.rgb.nbytes
+                            batch.append(upcoming)
+                if len(batch) == 1:
+                    prepared = (processor.prepare(frame, processor.index),)
+                else:
+                    if pool is None:
+                        pool = ThreadPoolExecutor(max_workers=os.cpu_count() or 1, thread_name_prefix="dsp-live")
+                    prepared = pool.map(processor.prepare, batch, range(processor.index, processor.index + len(batch)))
+                for current, data in zip(batch, prepared, strict=True):
+                    if recording is not None:
+                        recording.input(current, config)
+                    self.processed += 1
+                    previous = current.index
+                    for output in processor.push_prepared(current, data):
+                        emit(output)
             flush()
             close_recording(self.reason)
         except Exception as exc:
@@ -299,3 +330,6 @@ class LiveWorker(QThread):
                 close_recording(f"处理失败：{exc}")
             finally:
                 self.failed.emit(f"{type(exc).__name__}: {exc}")
+        finally:
+            if pool is not None:
+                pool.shutdown(wait=True, cancel_futures=True)

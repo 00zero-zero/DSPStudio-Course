@@ -8,8 +8,10 @@ from .presentation import STAGES, METRICS, algorithm_label, metric_label, chart_
 
 
 def _save(fig, directory, name):
-    for extension in ("png", "pdf"):
-        fig.savefig(directory / f"{name}.{extension}")
+    fig.savefig(directory / f"{name}.png")
+    # PNG 渲染时已完成约束布局，矢量图沿用确定的几何位置。
+    fig.set_layout_engine("none")
+    fig.savefig(directory / f"{name}.pdf")
     import matplotlib.pyplot as plt
     plt.close(fig)
 
@@ -34,7 +36,7 @@ def export(directory: str | Path):
 
     style = {"font.family": chart_font(), "font.size": 10,
              "axes.unicode_minus": False, "axes.grid": True, "grid.alpha": 0.16,
-             "figure.dpi": 180, "pdf.fonttype": 42}
+             "figure.dpi": 180, "pdf.fonttype": 3}
     with plt.rc_context(style):
         return _export(Path(directory), plt)
 

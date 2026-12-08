@@ -13,7 +13,7 @@ import numpy as np
 
 from .model import Experiment
 from .operators.amplitude import quantize, to_uint8
-from .operators.analysis import ReferenceMetrics, spatial_spectrum
+from .operators.analysis import ReferenceMetrics, identical_metrics, spatial_spectrum
 from .operators.frame import spatial_stages
 from .operators.reconstruction import reconstruct
 from .operators.sampling import design
@@ -35,10 +35,17 @@ class LiveProcessor:
     """复用离线时间滤波器，输出与中心参考帧严格对齐。"""
     def __init__(self, config: Experiment):
         self.config = config
-        self.work = tempfile.TemporaryDirectory(prefix="dspstudio-live-")
+        self.work = None
+        self.restore = self.sample = None
         spec = design(config.temporal_filter, config.temporal_factor)
         kernel = spec.coefficients if spec.kind == "fir" else np.ones(1, dtype=np.float32)
-        self.restore, self.sample = create_temporal_filters(config, kernel, Path(self.work.name))
+        self.temporal_active = len(kernel) > 1 or config.time_denoiser != "None"
+        self.identity = (not self.temporal_active and config.spatial_factor == 1
+                         and (config.noise == "None" or config.strength == 0)
+                         and config.denoiser == "None" and config.bit_depth == 8)
+        if self.temporal_active:
+            self.work = tempfile.TemporaryDirectory(prefix="dspstudio-live-")
+            self.restore, self.sample = create_temporal_filters(config, kernel, Path(self.work.name))
         self.references = {}
         self.index = 0
         self.neural = None
@@ -46,13 +53,32 @@ class LiveProcessor:
             from .neural import load_model
             self.neural = load_model(config.model, config.memory_mib)
 
+    def prepare(self, frame, index):
+        """空间处理相互独立；时间处理仅在保序提交阶段进行。"""
+        if self.identity or (not self.temporal_active and index % self.config.temporal_factor):
+            return None
+        clean, _, _, samples = spatial_stages(frame.rgb, frame.index, self.config, self.neural)
+        return clean, samples
+
     def push(self, frame):
+        yield from self.push_prepared(frame, self.prepare(frame, self.index))
+
+    def push_prepared(self, frame, prepared):
         config = self.config
         index = self.index
         self.index += 1
-        clean, _, _, samples = spatial_stages(frame.rgb, frame.index, config, self.neural)
-        if index % config.temporal_factor == 0:
+        retained = index % config.temporal_factor == 0
+        if not self.temporal_active and not retained:
+            return
+        if self.identity:
+            yield frame, frame.rgb, identical_metrics(config.compute_ssim)
+            return
+        clean, samples = prepared
+        if retained:
             self.references[index] = (frame, clean)
+        if not self.temporal_active:
+            yield self.output(index, samples)
+            return
         for _, restored in self.restore.push(samples):
             for center, output in self.sample.push(restored):
                 yield self.output(center, output)
@@ -65,6 +91,8 @@ class LiveProcessor:
         return frame, to_uint8(samples), metrics
 
     def finish(self):
+        if not self.temporal_active:
+            return
         for _, restored in self.restore.finish():
             for center, output in self.sample.push(restored):
                 yield self.output(center, output)
@@ -72,14 +100,19 @@ class LiveProcessor:
             yield self.output(center, output)
 
     def close(self):
-        self.restore.close()
-        self.sample.close()
-        self.work.cleanup()
+        if self.work is not None:
+            self.restore.close()
+            self.sample.close()
+            self.work.cleanup()
 
 
 def spectrum(rgb, spacing):
     fx, fy, values = spatial_spectrum(rgb, spacing)
-    return fx, fy, 20 * np.log10(np.maximum(np.abs(values), 1e-6))
+    magnitude = np.abs(values)
+    np.maximum(magnitude, 1e-8, out=magnitude)
+    np.log10(magnitude, out=magnitude)
+    magnitude *= 20
+    return fx, fy, magnitude
 
 
 class LiveRecording:

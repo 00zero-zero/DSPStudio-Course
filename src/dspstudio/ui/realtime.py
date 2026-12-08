@@ -9,7 +9,7 @@ from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout, QHBoxLayout,
-    QLabel, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget,
+    QLabel, QMessageBox, QPushButton, QScrollArea, QSplitter, QVBoxLayout, QWidget, QFrame,
 )
 
 from ..capture import CameraCapture
@@ -37,12 +37,18 @@ class RealtimeView(QWidget):
         self.timer.timeout.connect(self.statistics)
 
     def build(self):
-        from .window import panel, combo, integer, decimal, image_view, spectrum_view
+        from .window import panel, combo, integer, decimal, image_view, spectrum_view, stat_tile
         layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 8, 0, 0)
+        layout.setSpacing(8)
         splitter = QSplitter(Qt.Orientation.Horizontal)
         layout.addWidget(splitter)
-        controls = QWidget()
-        left = QVBoxLayout(controls)
+        self.control_panel = QWidget()
+        self.control_panel.setMinimumWidth(290)
+        self.control_panel.setMaximumWidth(410)
+        left = QVBoxLayout(self.control_panel)
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(8)
         devices, content = panel("01  采集设备")
         form = QFormLayout()
         self.device = QComboBox()
@@ -51,15 +57,19 @@ class RealtimeView(QWidget):
         form.addRow("摄像头", self.device)
         form.addRow("分辨率 / 帧率", self.format)
         content.addLayout(form)
-        refresh = QPushButton("刷新设备")
-        refresh.clicked.connect(self.refresh_devices)
+        self.refresh_button = QPushButton("刷新")
+        self.refresh_button.clicked.connect(self.refresh_devices)
         self.start_button = QPushButton("开始采集")
         self.start_button.clicked.connect(self.toggle_capture)
-        content.addWidget(refresh)
-        content.addWidget(self.start_button)
+        self.start_button.setObjectName("primary")
+        actions = QHBoxLayout()
+        actions.addWidget(self.refresh_button)
+        actions.addWidget(self.start_button, 1)
+        content.addLayout(actions)
         left.addWidget(devices)
         settings, content = panel("02  实时信号处理")
-        form = QFormLayout()
+        form = self.settings_form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         self.widgets = {
             "spatial_factor": integer(1, 16, 1),
             "temporal_factor": integer(1, 16, 1),
@@ -92,47 +102,82 @@ class RealtimeView(QWidget):
                 widget.valueChanged.connect(self.update_config)
         self.ssim = QCheckBox("计算 SSIM（增加处理耗时）")
         self.ssim.toggled.connect(self.update_config)
+        self.auto_noise = QCheckBox("自动估计噪声强度")
+        self.auto_noise.toggled.connect(self.update_config)
         content.addLayout(form)
+        content.addWidget(self.auto_noise)
         content.addWidget(self.ssim)
         self.update_config()
-        left.addWidget(settings)
+        controls = QWidget()
+        controls_layout = QVBoxLayout(controls)
+        controls_layout.setContentsMargins(0, 0, 0, 0)
+        controls_layout.addWidget(settings)
+        controls_layout.addStretch()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(controls)
+        left.addWidget(scroll, 1)
         recording, content = panel("03  本地录制")
         self.raw_check = QCheckBox("保存原始视频")
         self.raw_check.setChecked(True)
         self.processed_check = QCheckBox("保存处理后视频")
         self.processed_check.setChecked(True)
         self.record_button = QPushButton("开始录制")
+        self.record_button.setObjectName("recordAction")
         self.record_button.clicked.connect(self.toggle_record)
         self.record_button.setEnabled(False)
         self.snapshot_button = QPushButton("保存当前图像")
         self.snapshot_button.clicked.connect(self.snapshot)
-        self.import_button = QPushButton("导入最近原始录像至离线通道")
+        self.snapshot_button.setEnabled(False)
+        self.import_button = QPushButton("将录像导入离线实验")
         self.import_button.clicked.connect(self.import_recording)
         self.import_button.setEnabled(False)
-        for widget in (self.raw_check, self.processed_check, self.record_button, self.snapshot_button, self.import_button):
-            content.addWidget(widget)
+        choices = QHBoxLayout()
+        choices.addWidget(self.raw_check)
+        choices.addWidget(self.processed_check)
+        content.addLayout(choices)
+        actions = QHBoxLayout()
+        actions.addWidget(self.record_button, 1)
+        actions.addWidget(self.snapshot_button)
+        content.addLayout(actions)
+        content.addWidget(self.import_button)
         left.addWidget(recording)
-        left.addStretch()
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setWidget(controls)
-        splitter.addWidget(scroll)
+        splitter.addWidget(self.control_panel)
 
         workspace = QWidget()
         right = QVBoxLayout(workspace)
+        right.setContentsMargins(0, 0, 0, 0)
+        right.setSpacing(8)
+        stat_row = QHBoxLayout()
+        stat_row.setSpacing(7)
+        self.stat_values = {}
+        for key, label in (("capture", "采集帧率"), ("process", "处理帧率"),
+                           ("output", "输出帧率"), ("display", "显示帧率"),
+                           ("delay", "处理延迟")):
+            tile, value = stat_tile(label)
+            stat_row.addWidget(tile, 1)
+            self.stat_values[key] = value
+        right.addLayout(stat_row)
         self.status = QLabel("请选择摄像头与采集格式。")
         self.status.setWordWrap(True)
-        self.stats = QLabel("采集 / 处理 / 显示帧率：—")
+        self.status.setObjectName("state")
+        self.stats = QLabel("等待采集 · 所有数据均在本地处理")
         self.stats.setWordWrap(True)
+        self.stats.setObjectName("muted")
         right.addWidget(self.status)
-        right.addWidget(self.stats)
         grid = QGridLayout()
         self.views = []
+        self.view_captions = []
         self.spectra = []
         for column, title in enumerate(("原始画面", "处理后画面")):
             box, content = panel(title)
             widget, view, item = image_view()
             content.addWidget(widget, 1)
+            caption = QLabel("等待采集")
+            caption.setObjectName("muted")
+            content.addWidget(caption)
+            self.view_captions.append(caption)
             grid.addWidget(box, 0, column)
             self.views.append((view, item))
             widget, item = spectrum_view(title + " · 空间幅度谱")
@@ -140,18 +185,40 @@ class RealtimeView(QWidget):
             self.spectra.append((widget, item))
         grid.setRowStretch(0, 1)
         grid.setRowStretch(1, 1)
+        grid.setHorizontalSpacing(8)
+        grid.setVerticalSpacing(8)
         right.addLayout(grid, 1)
+        right.addWidget(self.stats)
         splitter.addWidget(workspace)
         splitter.setSizes([325, 1050])
         self.shapes = [None, None]
         self.spectrum_shapes = [None, None]
+        self.spectrum_data = [None, None]
 
     def update_config(self, *_):
         values = {key: widget.currentData() if isinstance(widget, QComboBox) else widget.value()
                   for key, widget in self.widgets.items()}
         for key in ("median_size", "time_window"):
             values[key] |= 1
-        self.config = Experiment(**values, compute_ssim=self.ssim.isChecked())
+        self.config = Experiment(**values, compute_ssim=self.ssim.isChecked(), auto_noise=self.auto_noise.isChecked())
+        config = self.config
+        method, noise = config.denoiser, config.noise
+        estimate = method in ("Wiener", "Bilateral", "Nonlocal means", "Wavelet")
+        visible = {
+            "spatial_filter": config.spatial_factor > 1, "temporal_filter": config.temporal_factor > 1,
+            "strength": noise != "None" or estimate,
+            "sigma": method in ("Gaussian", "Bilateral"),
+            "median_size": method in ("Median", "Adaptive median", "Nonlocal means"),
+            "cutoff": method in ("FIR", "IIR"),
+            "periodic_fx": noise == "Periodic" or method == "Notch",
+            "periodic_fy": noise == "Periodic" or method == "Notch",
+            "notch_width": method == "Notch",
+            "time_window": config.time_denoiser != "None",
+            "reconstruction": config.spatial_factor > 1,
+        }
+        for key, show in visible.items():
+            self.settings_form.setRowVisible(self.widgets[key], show)
+        self.auto_noise.setVisible(estimate)
 
     def refresh_devices(self):
         if self.worker:
@@ -192,11 +259,13 @@ class RealtimeView(QWidget):
         self.worker.start()
         self.displayed = 0
         self.latest = None
+        self.snapshot_button.setEnabled(False)
         self.started = perf_counter()
         self.delay = 0.0
         self.metrics = {}
         self.device.setEnabled(False)
         self.format.setEnabled(False)
+        self.refresh_button.setEnabled(False)
         self.start_button.setText("停止采集")
         self.record_button.setEnabled(True)
         self.status.setText("正在采集；时间滤波使用有限延迟中心窗口。")
@@ -212,6 +281,9 @@ class RealtimeView(QWidget):
             self.worker.end_recording()
             self.recording = None
             self.record_button.setText("开始录制")
+            self.record_button.setProperty("recording", False)
+            self.record_button.style().unpolish(self.record_button)
+            self.record_button.style().polish(self.record_button)
             self.record_button.setEnabled(False)
             self.status.setText("正在完成已接收录像帧。")
             return
@@ -227,6 +299,11 @@ class RealtimeView(QWidget):
             Fraction(self.format.currentData().maxFrameRate()).limit_denominator(1001),
             self.device.currentText(), self.format.currentText())
         self.record_button.setText("停止录制")
+        self.raw_check.setEnabled(False)
+        self.processed_check.setEnabled(False)
+        self.record_button.setProperty("recording", True)
+        self.record_button.style().unpolish(self.record_button)
+        self.record_button.style().polish(self.record_button)
         self.import_button.setEnabled(False)
         for key in ("spatial_factor", "temporal_factor"):
             self.widgets[key].setEnabled(False)
@@ -234,6 +311,8 @@ class RealtimeView(QWidget):
 
     def recording_done(self, directory):
         self.last_directory = directory
+        self.raw_check.setEnabled(True)
+        self.processed_check.setEnabled(True)
         self.import_button.setEnabled((directory / "original.mp4").is_file())
         self.record_button.setEnabled(self.worker is not None and not self.worker.stopping)
         for key in ("spatial_factor", "temporal_factor"):
@@ -255,6 +334,8 @@ class RealtimeView(QWidget):
             return
         original, processed, spectra, metrics, delay = data
         self.latest = original, processed
+        if not self.snapshot_button.isEnabled():
+            self.snapshot_button.setEnabled(True)
         self.displayed += 1
         self.delay = delay
         self.metrics = metrics
@@ -262,17 +343,20 @@ class RealtimeView(QWidget):
             item.setImage(image, autoLevels=False, levels=(0, 255))
             if self.shapes[index] != image.shape:
                 self.shapes[index] = image.shape
+                self.view_captions[index].setText(f"{image.shape[1]} × {image.shape[0]}  ·  RGB")
                 item.setRect(QRectF(0, 0, original.shape[1], original.shape[0]))
                 view.autoRange()
         for index, ((fx, fy, magnitude), (widget, item)) in enumerate(zip(spectra, self.spectra)):
-            item.setImage(magnitude, autoLevels=False, levels=SPECTRUM_LEVELS)
+            if self.spectrum_data[index] is not magnitude:
+                self.spectrum_data[index] = magnitude
+                item.setImage(magnitude, autoLevels=False, levels=SPECTRUM_LEVELS)
             dx = float(fx[1] - fx[0]) if len(fx) > 1 else 1
             dy = float(fy[1] - fy[0]) if len(fy) > 1 else 1
             shape = len(fx), len(fy), dx, dy
             if shape != self.spectrum_shapes[index]:
                 self.spectrum_shapes[index] = shape
                 item.setRect(QRectF(float(fx[0])-dx/2, float(fy[0])-dy/2, len(fx)*dx, len(fy)*dy))
-                widget.autoRange()
+                widget.setRange(xRange=(-0.5, 0.5), yRange=(-0.5, 0.5), padding=0.02)
 
     def statistics(self):
         worker = self.worker
@@ -282,12 +366,14 @@ class RealtimeView(QWidget):
         elapsed = max(perf_counter() - self.started, 1e-6)
         metrics = getattr(self, "metrics", {})
         quality = " · ".join(f"{key.upper()} {value:.4g}" for key, value in metrics.items() if value is not None)
+        rates = {"capture": stat["capture_fps"], "process": worker.processed / elapsed,
+                 "output": worker.outputs / elapsed, "display": self.displayed / elapsed}
+        for key, value in rates.items():
+            self.stat_values[key].setText(f"{value:.1f} fps")
+        self.stat_values["delay"].setText(f"{1000 * getattr(self, 'delay', 0):.1f} ms")
         self.stats.setText(
-            f"采集 {stat['capture_fps']:.1f} fps / 处理输入 {worker.processed/elapsed:.1f} fps / "
-            f"输出 {worker.outputs/elapsed:.1f} fps / 显示 {self.displayed/elapsed:.1f} fps\n"
-            f"延迟 {1000*getattr(self, 'delay', 0):.1f} ms · 抖动 {stat['jitter_ms']:.1f} ms · "
-            f"相对标称间隔缺采样估计（非硬件丢帧） {stat['timestamp_gap_estimate']} · "
-            f"过期预览 {worker.skipped} · 显示覆盖 {worker.display_skipped}\n{quality}")
+            f"到达抖动 {stat['jitter_ms']:.1f} ms · 标称间隔缺采样估计 {stat['timestamp_gap_estimate']} "
+            f"（非硬件丢帧） · 过期预览 {worker.skipped} · 显示覆盖 {worker.display_skipped}\n{quality}")
 
     def snapshot(self):
         if self.latest is None:
@@ -321,12 +407,18 @@ class RealtimeView(QWidget):
         if worker:
             worker.deleteLater()
         self.recording = None
+        self.raw_check.setEnabled(True)
+        self.processed_check.setEnabled(True)
         self.device.setEnabled(True)
         self.format.setEnabled(True)
+        self.refresh_button.setEnabled(True)
         self.start_button.setEnabled(True)
         self.start_button.setText("开始采集")
         self.record_button.setEnabled(False)
         self.record_button.setText("开始录制")
+        self.record_button.setProperty("recording", False)
+        self.record_button.style().unpolish(self.record_button)
+        self.record_button.style().polish(self.record_button)
         for key in ("spatial_factor", "temporal_factor"):
             self.widgets[key].setEnabled(True)
 

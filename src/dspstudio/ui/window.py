@@ -10,7 +10,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt, QTimer, QRectF, QSignalBlocker, Slot, QUrl, QTranslator, QLibraryInfo
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QShortcut, QKeySequence
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
+    QApplication, QBoxLayout, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog,
     QFormLayout, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
     QMainWindow, QMessageBox, QProgressBar, QPushButton, QScrollArea,
     QSizePolicy, QSlider, QSpinBox, QSplitter, QTabWidget, QVBoxLayout, QWidget,
@@ -22,19 +22,34 @@ from ..presentation import ALGORITHMS, STAGES, metric_label, algorithm_label
 from .workers import Job, Playback, Task
 from .course import CourseView, HistoryView, FrequencyView, TheoryView
 
-from .theme import ACCENT, SECOND, AMBER, SPECTRUM_LEVELS, configure
+from .theme import ACCENT, SECOND, AMBER, SPECTRUM_LEVELS, configure, theme_colors
 
 
 def panel(title: str):
     box = QFrame()
     box.setObjectName("panel")
     layout = QVBoxLayout(box)
-    layout.setContentsMargins(10, 8, 10, 8)
-    layout.setSpacing(5)
+    layout.setContentsMargins(12, 9, 12, 9)
+    layout.setSpacing(6)
     heading = QLabel(title)
     heading.setObjectName("heading")
     layout.addWidget(heading)
     return box, layout
+
+
+def stat_tile(title):
+    tile = QFrame()
+    tile.setObjectName("stat")
+    layout = QVBoxLayout(tile)
+    layout.setContentsMargins(11, 7, 11, 7)
+    layout.setSpacing(2)
+    heading = QLabel(title)
+    heading.setObjectName("statTitle")
+    value = QLabel("—")
+    value.setObjectName("statValue")
+    layout.addWidget(heading)
+    layout.addWidget(value)
+    return tile, value
 
 
 def combo(values, default):
@@ -82,10 +97,10 @@ def plot(title, x, y, units=None):
 def spectrum_view(title):
     widget = plot(title, "水平空间频率", "垂直空间频率", "周期/像素")
     widget.setLabel("left", "垂直空间频率", units="周期/像素")
-    widget.setAspectLocked(True)
+    widget.setAspectLocked(False)
     widget.getAxis("bottom").enableAutoSIPrefix(False)
     widget.getAxis("left").enableAutoSIPrefix(False)
-    item = pg.ImageItem(axisOrder="row-major")
+    item = pg.ImageItem(axisOrder="row-major", autoDownsample=True)
     color_map = pg.colormap.get("viridis")
     widget.addItem(item)
     colorbar = pg.ColorBarItem(values=SPECTRUM_LEVELS, colorMap=color_map, label="dB", interactive=False, width=11)
@@ -112,6 +127,7 @@ class Studio(QMainWindow):
         self.quality = None
         self.preview_frames = [None, None]
         self.spectrum_shapes = [None, None]
+        self.spectrum_data = [None, None]
         self.playing = False
         self.position = self.anchor_position = self.anchor_time = 0.0
         self.last_analysis = -1.0
@@ -126,11 +142,23 @@ class Studio(QMainWindow):
     def build(self):
         central = QWidget()
         root = QVBoxLayout(central)
-        root.setContentsMargins(14, 12, 14, 12)
+        root.setContentsMargins(0, 8, 0, 0)
         root.setSpacing(9)
         toolbar, source_line = self.build_header()
-        root.addLayout(toolbar)
-        root.addLayout(source_line)
+        commandbar = QFrame()
+        commandbar.setObjectName("commandbar")
+        self.command_layout = QBoxLayout(QBoxLayout.Direction.TopToBottom, commandbar)
+        self.command_layout.setContentsMargins(10, 7, 10, 7)
+        self.command_layout.setSpacing(9)
+        self.command_toolbar = QWidget()
+        toolbar.setContentsMargins(0, 0, 0, 0)
+        self.command_toolbar.setLayout(toolbar)
+        self.command_source = QWidget()
+        source_line.setContentsMargins(0, 0, 0, 0)
+        self.command_source.setLayout(source_line)
+        self.command_layout.addWidget(self.command_toolbar)
+        self.command_layout.addWidget(self.command_source, 1)
+        root.addWidget(commandbar)
         splitter = QSplitter(Qt.Orientation.Horizontal)
         splitter.setChildrenCollapsible(False)
         splitter.addWidget(self.build_controls())
@@ -139,15 +167,58 @@ class Studio(QMainWindow):
         root.addWidget(splitter, 1)
         from .realtime import RealtimeView
         self.channels = QTabWidget()
+        self.channels.setObjectName("channels")
+        self.channels.tabBar().setObjectName("channelBar")
+        self.channels.tabBar().setExpanding(False)
         self.realtime = RealtimeView(self)
         self.channels.addTab(self.realtime, "实时处理")
         self.channels.addTab(central, "离线处理")
         self.channels.setCurrentIndex(1)
         self.channels.currentChanged.connect(self.channel_changed)
         self.realtime.import_requested.connect(self.import_capture)
-        self.setCentralWidget(self.channels)
+        shell = QWidget()
+        shell.setObjectName("shell")
+        shell_layout = QVBoxLayout(shell)
+        shell_layout.setContentsMargins(14, 10, 14, 9)
+        shell_layout.setSpacing(8)
+        brand_box = QWidget()
+        brand_layout = QHBoxLayout(brand_box)
+        brand_layout.setContentsMargins(0, 0, 16, 0)
+        brand_layout.setSpacing(9)
+        brand = QLabel("DSPStudio")
+        brand.setObjectName("brand")
+        brand.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        subtitle = QLabel("数字信号处理 · 视频实验台")
+        subtitle.setObjectName("subtitle")
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        brand_layout.addWidget(brand)
+        brand_layout.addWidget(subtitle)
+        tools_box = QWidget()
+        tools_layout = QHBoxLayout(tools_box)
+        tools_layout.setContentsMargins(12, 0, 0, 0)
+        tools_layout.addWidget(self.theme_button)
+        tools_layout.addWidget(self.presentation_button)
+        self.channels.setCornerWidget(brand_box, Qt.Corner.TopLeftCorner)
+        self.channels.setCornerWidget(tools_box, Qt.Corner.TopRightCorner)
+        shell_layout.addWidget(self.channels, 1)
+        self.setCentralWidget(shell)
         self.statusBar().showMessage("就绪")
         self.refresh_parameters()
+        self.reflow_commandbar()
+
+    def reflow_commandbar(self):
+        required = (self.command_toolbar.minimumSizeHint().width()
+                    + self.state_label.sizeHint().width()
+                    + self.source_label.fontMetrics().horizontalAdvance(self.source_label.text()) + 76)
+        direction = (QBoxLayout.Direction.LeftToRight if self.width() >= required
+                     else QBoxLayout.Direction.TopToBottom)
+        if self.command_layout.direction() != direction:
+            self.command_layout.setDirection(direction)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "command_layout") and hasattr(self, "channels"):
+            self.reflow_commandbar()
 
     def channel_changed(self, index):
         if index == 0:
@@ -162,13 +233,6 @@ class Studio(QMainWindow):
 
     def build_header(self):
         top = QHBoxLayout()
-        title = QLabel("DSPStudio")
-        title.setObjectName("brand")
-        subtitle = QLabel("多媒体信号采集与处理")
-        subtitle.setObjectName("muted")
-        top.addWidget(title)
-        top.addWidget(subtitle)
-        top.addStretch()
         self.open_button = QPushButton("打开视频")
         self.open_button.clicked.connect(self.open_source)
         self.demo_button = QPushButton("生成演示")
@@ -190,9 +254,10 @@ class Studio(QMainWindow):
         self.presentation_button.clicked.connect(self.toggle_presentation)
         self.fullscreen_shortcut=QShortcut(QKeySequence("F11"),self)
         self.fullscreen_shortcut.activated.connect(self.toggle_presentation)
-        for button in (self.open_button, self.demo_button, self.compare_button, self.load_button, self.export_button, self.report_button, self.folder_button, self.theme_button, self.presentation_button):
+        for button in (self.open_button, self.demo_button, self.compare_button, self.load_button, self.export_button, self.report_button, self.folder_button):
             top.addWidget(button)
 
+        top.addStretch()
         self.source_label = QLabel("请选择本地视频，开始数字信号处理实验。")
         self.source_label.setWordWrap(True)
         self.source_label.setObjectName("muted")
@@ -378,7 +443,7 @@ class Studio(QMainWindow):
         vertical.setChildrenCollapsible(False)
         vertical.addWidget(previews)
         vertical.addWidget(self.tabs)
-        vertical.setSizes([440, 330])
+        vertical.setSizes([380, 350])
         workspace_layout.addLayout(stats)
         workspace_layout.addWidget(vertical, 1)
         workspace_layout.addLayout(playback)
@@ -409,17 +474,7 @@ class Studio(QMainWindow):
         self.stats = {}
         for key, label in (("size","输出分辨率"),("rate","输出帧率"),
                            ("psnr","峰值信噪比"),("ssim","结构相似度"),("wall","处理耗时")):
-            tile = QFrame()
-            tile.setObjectName("stat")
-            layout = QVBoxLayout(tile)
-            layout.setContentsMargins(10,6,10,6)
-            layout.setSpacing(2)
-            heading = QLabel(label)
-            heading.setObjectName("statTitle")
-            value = QLabel("—")
-            value.setObjectName("statValue")
-            layout.addWidget(heading)
-            layout.addWidget(value)
+            tile, value = stat_tile(label)
             stats.addWidget(tile,1)
             self.stats[key] = value
         return stats
@@ -453,6 +508,7 @@ class Studio(QMainWindow):
 
     def build_analysis_tabs(self):
         self.tabs = QTabWidget()
+        self.tabs.setDocumentMode(True)
         self.spectrum_items = []
         spatial_page = QWidget()
         spatial_root = QVBoxLayout(spatial_page)
@@ -556,11 +612,17 @@ class Studio(QMainWindow):
 
     def toggle_presentation(self):
         if self.isFullScreen():
-            self.showNormal()
+            if self._presentation_maximized:
+                self.showMaximized()
+            else:
+                self.showNormal()
             self.control_panel.show()
+            self.realtime.control_panel.show()
             self.presentation_button.setText("课堂演示")
         else:
+            self._presentation_maximized = self.isMaximized()
             self.control_panel.hide()
+            self.realtime.control_panel.hide()
             self.showFullScreen()
             self.presentation_button.setText("退出演示")
 
@@ -568,14 +630,23 @@ class Studio(QMainWindow):
         self.light=not self.light
         configure(QApplication.instance(),light=self.light)
         self.theme_button.setText("深色主题" if self.light else "浅色主题")
-        background="#f5f8fa" if self.light else "#101620"
-        foreground="#263543" if self.light else "#e1eaf2"
+        colors = theme_colors(self.light)
+        background, foreground = colors["plot"], colors["text"]
         for widget in self.findChildren(pg.GraphicsView):
             widget.setBackground(background)
-        for widget in self.findChildren(pg.PlotWidget):
-            for side in ("left","right","top","bottom"):
-                axis=widget.getAxis(side)
-                axis.setPen(foreground);axis.setTextPen(foreground)
+        scenes = {widget.scene() for widget in self.findChildren(pg.GraphicsView) if widget.scene() is not None}
+        for scene in scenes:
+            for item in scene.items():
+                if isinstance(item, pg.AxisItem):
+                    item.setPen(foreground)
+                    item.setTextPen(foreground)
+                    if item.labelText or item.labelUnits:
+                        item.setLabel(text=item.labelText, units=item.labelUnits,
+                                      unitPrefix=item.labelUnitPrefix, **(item.labelStyle | {"color": foreground}))
+                elif isinstance(item, pg.LabelItem):
+                    item.setText(item.text, color=foreground)
+                elif isinstance(item, pg.LegendItem):
+                    item.setLabelTextColor(foreground)
 
     def choose_model(self):
         path, _ = QFileDialog.getOpenFileName(self, "选择训练好的模型", "", "PyTorch 模型 (*.pt *.pth)")
@@ -678,6 +749,7 @@ class Studio(QMainWindow):
         busy = self.job is not None or self.aux is not None
         self.state_label.setText("实验运行中" if self.job else "处理中" if self.aux else
                                  "实验完成" if self.result else "就绪")
+        self.reflow_commandbar()
         self.run_button.setEnabled(self.info is not None and not busy)
         self.folder_button.setEnabled(self.destination is not None)
         for widget in self.config_widgets.values():
@@ -685,6 +757,7 @@ class Studio(QMainWindow):
         self.preset.setEnabled(not busy)
         self.cancel_button.setEnabled(self.job is not None or (self.aux is not None and self.aux.cancel is not None))
         self.demo_button.setEnabled(not busy)
+        self.compare_button.setEnabled(self.info is not None and not busy)
         self.report_button.setEnabled(self.result is not None and not busy)
         self.cube_button.setEnabled(self.result is not None and not busy)
         self.open_button.setEnabled(not busy)
@@ -770,6 +843,7 @@ class Studio(QMainWindow):
         self.preview_labels[1].setText("暂无处理结果")
         self.source_label.setText(f"{Path(path).name}   /   {info.width} x {info.height}   /   "
                                   f"{float(info.rate):.4g} fps   /   {info.duration:.3f} s   /   {info.codec}")
+        self.reflow_commandbar()
         self.duration = max(info.duration, 1 / float(info.rate))
         self.refresh_parameters()
         self.refresh_stats()
@@ -843,12 +917,15 @@ class Studio(QMainWindow):
                 if i >= len(data["spectra"]):
                     item.clear()
                     self.spectrum_shapes[i] = None
+                    self.spectrum_data[i] = None
                     continue
                 fx, fy, magnitude = data["spectra"][i]
                 widget.setTitle(f"{'原始' if i == 0 else '处理后'} 幅度谱（dB）· {data['spectrum_time']:.3f} s")
                 dx = fx[1]-fx[0] if len(fx)>1 else 1
                 dy = fy[1]-fy[0] if len(fy)>1 else 1
-                item.setImage(magnitude, autoLevels=False, levels=SPECTRUM_LEVELS)
+                if self.spectrum_data[i] is not magnitude:
+                    self.spectrum_data[i] = magnitude
+                    item.setImage(magnitude, autoLevels=False, levels=SPECTRUM_LEVELS)
                 signature = (len(fx),len(fy),float(dx),float(dy))
                 if self.spectrum_shapes[i] != signature:
                     self.spectrum_shapes[i] = signature

@@ -28,6 +28,9 @@ def algorithm_label(key: str) -> str:
     return ALGORITHMS.get(key, key)
 
 
+from functools import lru_cache
+
+@lru_cache(maxsize=1)
 def chart_font():
     """使用系统已安装的中文字体，不随项目分发字体文件。"""
     from matplotlib import font_manager

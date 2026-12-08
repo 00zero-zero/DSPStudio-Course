@@ -16,4 +16,7 @@ def quantize(values, bits):
 
 
 def to_uint8(values):
-    return np.rint(np.clip(values,0,1)*255).astype(np.uint8)
+    scaled = np.clip(values, 0, 1)
+    scaled *= 255
+    np.rint(scaled, out=scaled)
+    return scaled.astype(np.uint8)

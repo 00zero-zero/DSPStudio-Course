@@ -67,10 +67,7 @@ class ResultWriter:
                 self.sums[key] = self.sums.get(key, 0.0) + value
                 self.counts[key] = self.counts.get(key, 0) + 1
         self.result_trace.append(float(luminance(frame[height // 2, width // 2])))
-        quantized = np.clip(frame, 0, 1)
-        quantized *= 255
-        np.rint(quantized, out=quantized)
-        self.writer.write(quantized.astype(np.uint8))
+        self.writer.write(to_uint8(frame))
         self.n_output += 1
 
     def finalize(self, n_input, started, plan, spatial_design, temporal_design, kernel):
