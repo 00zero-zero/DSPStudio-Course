@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from .core.config import DENOISERS, NOISES, SPATIAL_FILTERS, TEMPORAL_FILTERS, Experiment, RECONSTRUCTIONS, TIME_DENOISERS
+from .model import DENOISERS, NOISES, SPATIAL_FILTERS, TEMPORAL_FILTERS, Experiment, RECONSTRUCTIONS, TIME_DENOISERS
 
 
 def main():
@@ -77,7 +77,7 @@ def main():
         from .demo import generate
         print(generate(args.path, args.seconds, args.rate, args.width, args.height))
     elif args.command == "inspect":
-        from .media.video import inspect
+        from .video import inspect
         print(json.dumps(inspect(args.source).as_dict(), indent=2))
     elif args.command == "process":
         from .pipeline import process

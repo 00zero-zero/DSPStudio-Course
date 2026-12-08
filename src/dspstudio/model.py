@@ -1,6 +1,10 @@
-"""Serializable experiment configuration shared by the CLI and desktop."""
+"""Domain structures: sampling coordinates, video metadata and experiment parameters."""
 from dataclasses import asdict, dataclass
+from fractions import Fraction
 from pathlib import Path
+
+import numpy as np
+from scipy import fft
 
 SPATIAL_FILTERS = (
     "Direct", "Ideal", "Mean", "Gaussian", "Rectangular", "Hann",
@@ -12,6 +16,49 @@ NOISES = ("None", "Gaussian", "Salt and pepper", "Periodic")
 DENOISERS = ("None", "Gaussian", "Median", "Wiener", "Notch", "FIR", "IIR", "Neural", "Bilateral", "Nonlocal means", "Wavelet", "Adaptive median")
 RECONSTRUCTIONS = ("Nearest", "Linear", "Cubic", "Lanczos", "Sinc")
 TIME_DENOISERS = ("None", "Mean", "Gaussian", "Median", "Wiener", "Motion compensated")
+
+
+@dataclass(frozen=True, slots=True)
+class SamplingAxis:
+    """A uniform axis; spacing is expressed in unit, not frequency units."""
+
+    name: str
+    spacing: float
+    unit: str
+
+    @property
+    def sampling_rate(self) -> float:
+        return 1.0 / self.spacing
+
+    @property
+    def nyquist_frequency(self) -> float:
+        return self.sampling_rate / 2
+
+    def frequencies(self, size: int) -> np.ndarray:
+        return fft.fftshift(fft.fftfreq(size, self.spacing))
+
+    def decimated(self, factor: int) -> "SamplingAxis":
+        return SamplingAxis(self.name, self.spacing * factor, self.unit)
+
+
+@dataclass(frozen=True, slots=True)
+class VideoInfo:
+    path: str
+    width: int
+    height: int
+    rate: Fraction
+    duration: float
+    frames: int
+    codec: str
+    time_base: Fraction
+    rotation: int = 0
+
+    def as_dict(self) -> dict:
+        result = asdict(self)
+        result["rate"] = str(self.rate)
+        result["fps"] = float(self.rate)
+        result["time_base"] = str(self.time_base)
+        return result
 
 
 @dataclass(frozen=True, slots=True)

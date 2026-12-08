@@ -2,8 +2,8 @@
 import numpy as np
 from scipy import signal
 
-from .dsp.sampling import design
-from .dsp.denoise import lowpass
+from .operators.sampling import design
+from .operators.denoise import lowpass
 
 
 def filter_geometry(config):
@@ -35,7 +35,7 @@ def spectral_estimates(values,rate):
 
 def export_details(root,summary,plt,save):
     from pathlib import Path
-    from .core.config import Experiment
+    from .model import Experiment
     from .presentation import algorithm_label
     root=Path(root);out=root/"figures"
     cfg=Experiment(**summary["config"])

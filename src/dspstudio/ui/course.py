@@ -10,10 +10,12 @@ from PySide6.QtCore import QRectF, QTimer
 from PySide6.QtWidgets import (QWidget,QVBoxLayout,QHBoxLayout,QGridLayout,QLabel,QPushButton,
                                QComboBox,QFileDialog,QTableWidget,QTableWidgetItem,QHeaderView,QPlainTextEdit,QDialog,QDialogButtonBox,QScrollArea,QAbstractItemView)
 
-from ..pipeline import spatial_stages, to_uint8, quantize
-from ..dsp.sampling import reconstruct, design
-from ..dsp.analysis import luminance
-from ..media.video import PreviewReader
+from ..operators.frame import spatial_stages
+from ..operators.amplitude import to_uint8, quantize
+from ..operators.sampling import design
+from ..operators.reconstruction import reconstruct
+from ..operators.analysis import luminance
+from ..video import PreviewReader
 from ..presentation import algorithm_label
 
 

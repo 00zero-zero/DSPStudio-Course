@@ -2,7 +2,7 @@
 import numpy as np
 from scipy import fft, ndimage
 
-from dspstudio.core import SamplingAxis
+from dspstudio.model import SamplingAxis
 
 LUMA = np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
 

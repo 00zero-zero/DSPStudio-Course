@@ -388,18 +388,22 @@ flowchart TD
     I --> J
 ~~~
 
+[源码阅读图与数学映射](docs/architecture.md)
+
 | 模块 | 职责 |
 |---|---|
-| core | 采样轴及实验参数 |
-| media | 视频读取、时间戳、编码与预览 |
-| dsp | 滤波器、采样、噪声、频谱、指标 |
-| pipeline.py | 唯一处理流水线与有界并行 |
-| spatiotemporal.py | 对齐时空窗口与三维频谱 |
-| neural.py | 可选训练及推理 |
-| experiments.py、aliasing.py | 对照实验与混叠分析 |
-| reporting.py | 中文报告和图表 |
-| presentation.py | 中文术语与图表字体 |
-| ui | 桌面交互、异步任务及统一视觉主题 |
+| model.py | 采样坐标、视频元数据与实验参数结构 |
+| operators/ | 幅值、加噪、去噪、采样、重建、时间变换与分析映射 |
+| experiment.py | 单帧实验映射与全参考评价 |
+| pipeline.py | 实验映射组合与生命周期 |
+| execution.py | 有界保序并行求值与资源分配 |
+| results.py | 观测统计、编码及实验结果持久化 |
+| video.py | 时间戳对齐、视频解码与编码 |
+| spatiotemporal.py / theory.py | 联合时空频谱与滤波理论分析 |
+| neural.py | 学习型残差映射与训练 |
+| experiments.py / aliasing.py / demo.py | 批量实验、混叠实验与信号生成 |
+| reporting.py / word_report.py | 图表与报告表示 |
+| presentation.py / ui/ | 显示术语、组件树及事件驱动交互 |
 
 后端采用多相 FIR 输出抽取、反射边界直接计算、可分离重建、实值 FFT 半频谱、参考指标中间量复用及有界帧并行，避免全视频驻留内存。前端只传递最新预览帧，频谱按需计算。
 

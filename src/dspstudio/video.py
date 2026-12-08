@@ -1,5 +1,4 @@
 """Timestamp-aware streaming decoder and encoder."""
-from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
 
@@ -7,24 +6,7 @@ import av
 import numpy as np
 
 
-@dataclass(frozen=True, slots=True)
-class VideoInfo:
-    path: str
-    width: int
-    height: int
-    rate: Fraction
-    duration: float
-    frames: int
-    codec: str
-    time_base: Fraction
-    rotation: int = 0
-
-    def as_dict(self) -> dict:
-        result = asdict(self)
-        result["rate"] = str(self.rate)
-        result["fps"] = float(self.rate)
-        result["time_base"] = str(self.time_base)
-        return result
+from .model import VideoInfo
 
 
 def inspect(path: Path | str) -> VideoInfo:

@@ -16,8 +16,8 @@ from PySide6.QtWidgets import (
     QSizePolicy, QSlider, QSpinBox, QSplitter, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from ..core.config import DENOISERS, NOISES, SPATIAL_FILTERS, TEMPORAL_FILTERS, Experiment, RECONSTRUCTIONS, TIME_DENOISERS
-from ..media.video import inspect
+from ..model import DENOISERS, NOISES, SPATIAL_FILTERS, TEMPORAL_FILTERS, Experiment, RECONSTRUCTIONS, TIME_DENOISERS
+from ..video import inspect
 from ..presentation import ALGORITHMS, STAGES, metric_label, algorithm_label
 from .workers import Job, Playback, Task
 from .course import CourseView, HistoryView, FrequencyView, TheoryView
@@ -128,6 +128,20 @@ class Studio(QMainWindow):
         root = QVBoxLayout(central)
         root.setContentsMargins(14, 12, 14, 12)
         root.setSpacing(9)
+        toolbar, source_line = self.build_header()
+        root.addLayout(toolbar)
+        root.addLayout(source_line)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(self.build_controls())
+        splitter.addWidget(self.build_workspace())
+        splitter.setSizes([335, 1100])
+        root.addWidget(splitter, 1)
+        self.setCentralWidget(central)
+        self.statusBar().showMessage("就绪")
+        self.refresh_parameters()
+
+    def build_header(self):
         top = QHBoxLayout()
         title = QLabel("DSPStudio")
         title.setObjectName("brand")
@@ -157,7 +171,7 @@ class Studio(QMainWindow):
         self.fullscreen_shortcut.activated.connect(self.toggle_presentation)
         for button in (self.open_button, self.demo_button, self.load_button, self.export_button, self.report_button, self.folder_button, self.theme_button, self.presentation_button):
             top.addWidget(button)
-        root.addLayout(top)
+
         self.source_label = QLabel("请选择本地视频，开始数字信号处理实验。")
         self.source_label.setWordWrap(True)
         self.source_label.setObjectName("muted")
@@ -166,9 +180,10 @@ class Studio(QMainWindow):
         self.state_label.setObjectName("state")
         source_line.addWidget(self.state_label)
         source_line.addWidget(self.source_label, 1)
-        root.addLayout(source_line)
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.setChildrenCollapsible(False)
+
+        return top, source_line
+
+    def build_controls(self):
         left = QScrollArea()
         left.setWidgetResizable(True)
         left.setFrameShape(QFrame.Shape.NoFrame)
@@ -327,12 +342,28 @@ class Studio(QMainWindow):
         actions.addWidget(self.cancel_button)
         left_layout.addLayout(actions)
         left_layout.addWidget(self.progress)
-        splitter.addWidget(left_shell)
+        return left_shell
 
+    def build_workspace(self):
         workspace = QWidget()
         workspace_layout = QVBoxLayout(workspace)
         workspace_layout.setContentsMargins(0, 0, 0, 0)
         workspace_layout.setSpacing(8)
+        previews = self.build_previews()
+        stats = self.build_stats()
+        playback = self.build_playback_controls()
+        self.build_analysis_tabs()
+        vertical = QSplitter(Qt.Orientation.Vertical)
+        vertical.setChildrenCollapsible(False)
+        vertical.addWidget(previews)
+        vertical.addWidget(self.tabs)
+        vertical.setSizes([440, 330])
+        workspace_layout.addLayout(stats)
+        workspace_layout.addWidget(vertical, 1)
+        workspace_layout.addLayout(playback)
+        return workspace
+
+    def build_previews(self):
         previews = QSplitter(Qt.Orientation.Horizontal)
         self.preview_items, self.preview_views, self.preview_labels = [], [], []
         for name in ("原始视频", "处理后视频"):
@@ -349,6 +380,9 @@ class Studio(QMainWindow):
         previews.setSizes([500, 500])
         self.preview_views[1].setXLink(self.preview_views[0])
         self.preview_views[1].setYLink(self.preview_views[0])
+        return previews
+
+    def build_stats(self):
         stats = QHBoxLayout()
         stats.setSpacing(7)
         self.stats = {}
@@ -367,6 +401,9 @@ class Studio(QMainWindow):
             layout.addWidget(value)
             stats.addWidget(tile,1)
             self.stats[key] = value
+        return stats
+
+    def build_playback_controls(self):
         playback = QHBoxLayout()
         self.play_button = QPushButton("播放")
         self.play_button.clicked.connect(self.toggle_play)
@@ -391,7 +428,9 @@ class Studio(QMainWindow):
         playback.addWidget(self.time_label)
         playback.addWidget(self.speed)
         playback.addWidget(self.reset_view_button)
+        return playback
 
+    def build_analysis_tabs(self):
         self.tabs = QTabWidget()
         self.spectrum_items = []
         spatial_page = QWidget()
@@ -493,20 +532,6 @@ class Studio(QMainWindow):
         self.tabs.addTab(self.history,"实验历史")
         self.theory=TheoryView(self,plot)
         self.tabs.addTab(self.theory,"滤波理论")
-        vertical = QSplitter(Qt.Orientation.Vertical)
-        vertical.setChildrenCollapsible(False)
-        vertical.addWidget(previews)
-        vertical.addWidget(self.tabs)
-        vertical.setSizes([440, 330])
-        workspace_layout.addLayout(stats)
-        workspace_layout.addWidget(vertical, 1)
-        workspace_layout.addLayout(playback)
-        splitter.addWidget(workspace)
-        splitter.setSizes([335, 1100])
-        root.addWidget(splitter, 1)
-        self.setCentralWidget(central)
-        self.statusBar().showMessage("就绪")
-        self.refresh_parameters()
 
     def toggle_presentation(self):
         if self.isFullScreen():

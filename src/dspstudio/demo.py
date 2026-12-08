@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .media.video import VideoWriter
+from .video import VideoWriter
 
 
 def generate(path: Path | str, seconds: float = 6, rate: int = 60,

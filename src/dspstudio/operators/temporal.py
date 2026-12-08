@@ -104,6 +104,12 @@ class TemporalDecimator:
         while self.center + self.radius <= self.index:
             yield self._emit(self.index + 1)
 
+    def transform(self, frames):
+        """Lift the window transition to an ordered input/output sequence map."""
+        for frame in frames:
+            yield from self.push(frame)
+        yield from self.finish()
+
     def finish(self):
         while self.center <= self.index:
             yield self._emit(self.index + 1)

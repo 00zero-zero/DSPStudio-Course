@@ -73,7 +73,7 @@ def train(source: str, destination: str, epochs: int = 5, patches: int = 512,
     import torch
     from torch.utils.data import DataLoader, TensorDataset
 
-    from .media.video import inspect, uniform_frames
+    from .video import inspect, uniform_frames
 
     rng = np.random.default_rng(seed)
     torch.manual_seed(seed)

@@ -6,8 +6,8 @@ import json
 import numpy as np
 from scipy import fft
 
-from .dsp.analysis import luminance
-from .media.video import inspect, uniform_frames
+from .operators.analysis import luminance
+from .video import inspect, uniform_frames
 
 
 def _cube(path, rate, first, count, bounds):

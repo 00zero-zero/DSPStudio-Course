@@ -6,9 +6,10 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import QThread, Signal
 
-from ..dsp.analysis import spatial_spectrum
-from ..media.video import PreviewReader
-from ..pipeline import Cancelled, process
+from ..operators.analysis import spatial_spectrum
+from ..video import PreviewReader
+from ..execution import Cancelled
+from ..pipeline import process
 
 
 class Job(QThread):
@@ -130,8 +131,8 @@ class Playback(QThread):
                     if stages:
                         data["noisy"]=noisy.at(seconds) if noisy else None
                         if b is not None:
-                            from ..dsp.sampling import reconstruct
-                            from ..dsp.analysis import luminance
+                            from ..operators.reconstruction import reconstruct
+                            from ..operators.analysis import luminance
                             aligned=reconstruct(b.astype(np.float32)/255,a.shape[:2],self.factor,self.reconstruction)
                             data["difference"]=np.abs(luminance(a)/255-luminance(np.clip(aligned,0,1)))
                     if analyze:

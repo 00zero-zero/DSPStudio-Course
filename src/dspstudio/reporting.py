@@ -40,8 +40,8 @@ def export(directory: str | Path):
 
 
 def _export(root, plt):
-    from .dsp.analysis import spatial_spectrum
-    from .media.video import PreviewReader
+    from .operators.analysis import spatial_spectrum
+    from .video import PreviewReader
     from .spatiotemporal import analyze
 
     summary = json.loads((root / "summary.json").read_text(encoding="utf8"))

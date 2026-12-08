@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .dsp.sampling import design
+from .operators.sampling import design
 
 
 def measure(directory: str | Path, factor: int = 4, rate: float = 60.0):

@@ -3,7 +3,7 @@ import csv
 from dataclasses import replace
 from pathlib import Path
 
-from .core.config import Experiment
+from .model import Experiment
 from .pipeline import process
 
 
