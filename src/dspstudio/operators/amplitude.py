@@ -1,4 +1,4 @@
-"""Amplitude representation and uniform quantization."""
+"""信号幅值表示转换与均匀量化。"""
 import numpy as np
 
 

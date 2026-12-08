@@ -1,4 +1,4 @@
-"""Experiment observations, ordered output and persistent result representation."""
+"""实验统计、视频输出及结果文件保存。"""
 import csv
 import json
 import time
@@ -13,7 +13,7 @@ from .video import VideoWriter
 
 
 class ResultWriter:
-    """Accumulate observations and encode retained frames without retaining a video cube."""
+    """逐帧统计指标并编码保留帧，无需缓存整个视频。"""
 
     def __init__(self, stack, work, info, config, processor, plan, width, height, check_cancel):
         self.work, self.info, self.config, self.processor = work, info, config, processor
@@ -91,7 +91,7 @@ class ResultWriter:
         np.savez_compressed(work/"temporal_trace.npz",original=np.asarray(original_trace,dtype=np.float32),
                            processed=np.asarray(result_trace,dtype=np.float32),
                            original_rate=float(info.rate),processed_rate=float(info.rate/temporal))
-        # Frequency is expressed in the original pixel coordinate system and in Hz.
+        # 空间频率以原始像素为单位，时间频率以 Hz 为单位。
         with (work / "temporal_spectrum.csv").open("w", newline="", encoding="utf-8") as f:
             csvwriter = csv.writer(f)
             csvwriter.writerow(["signal", "frequency_hz", "amplitude"])

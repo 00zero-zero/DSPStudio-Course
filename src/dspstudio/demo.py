@@ -1,4 +1,4 @@
-"""A reproducible synthetic video: temporal and spatial aliasing plus motion."""
+"""生成可复现的演示视频，包含空间与时间周期信号以及移动目标。"""
 from fractions import Fraction
 from pathlib import Path
 

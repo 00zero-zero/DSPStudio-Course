@@ -1,4 +1,4 @@
-"""Additional course views backed by the existing experiment pipeline."""
+"""复用现有实验处理流程的课程实验扩展页面。"""
 from pathlib import Path
 import json
 from dataclasses import replace
@@ -20,7 +20,7 @@ from ..presentation import algorithm_label
 
 
 class CourseView(QWidget):
-    """Aligned intermediate stages, residual and a single-frame parameter preview."""
+    """对齐各处理阶段的图像，显示误差及当前参数下的单帧预览。"""
 
     def __init__(self, studio, make_image):
         super().__init__()
@@ -110,7 +110,7 @@ class CourseView(QWidget):
 
 
 class HistoryView(QWidget):
-    """Local experiment browser; selection opens the original saved result."""
+    """浏览本地实验记录，选择后打开原有的实验结果。"""
 
     def __init__(self, studio):
         super().__init__()
@@ -229,7 +229,7 @@ class HistoryView(QWidget):
 
 
 class FrequencyView(QWidget):
-    """Interactive aliasing and temporal spectrum estimation on saved traces."""
+    """交互式混叠演示及已保存时间序列的频谱估计。"""
 
     def __init__(self, studio, make_plot, make_integer, make_decimal):
         super().__init__()

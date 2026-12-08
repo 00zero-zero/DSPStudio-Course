@@ -1,4 +1,4 @@
-"""Bounded parallel frame processing with ordered output."""
+"""限制并行处理的任务数量，并按输入顺序输出视频帧。"""
 import os
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
@@ -9,7 +9,7 @@ class Cancelled(Exception):
 
 
 def available_memory():
-    """Read host memory without introducing another runtime dependency."""
+    """读取系统内存信息，无需引入额外依赖。"""
     if os.name == "nt":
         import ctypes
         class MemoryStatus(ctypes.Structure):
@@ -39,8 +39,8 @@ class ExecutionPlan:
     def choose(cls, info, config):
         cpu = os.cpu_count() or 1
         pixels = info.width * info.height
-        # Charge for full RGB arrays and the intermediate/statistics arrays used by
-        # the selected operators. The user cache setting limits in-flight work.
+        # 估算完整 RGB 图像及所选算法使用的中间数组、统计数组所需内存。
+        # 根据用户设置的缓存预算限制同时处理的任务数量。
         buffers = 4 + (2 if config.noise != "None" else 0)
         buffers += 4 if config.denoiser in ("Wiener", "Notch") else 1
         buffers += 3 if config.compute_ssim else 0
@@ -50,14 +50,14 @@ class ExecutionPlan:
         if available is not None:
             budget = min(budget, available // 2)
         workers = min(max(1, cpu - 2), max(1, budget // working_bytes))
-        # Torch owns its own compute pool/device memory. Keep inference single-flight.
+        # PyTorch 自行管理计算线程和设备内存，避免多个推理任务同时运行。
         if config.denoiser == "Neural":
             workers = 1
         return cls(workers, max(1, (cpu - workers) // 2), working_bytes)
 
 
 def ordered_map(function, items, workers):
-    """Bounded ordered execution; no unbounded executor submission or polling."""
+    """有界保序并行处理，不无限提交任务，也不轮询等待。"""
     if workers == 1:
         for item in items:
             yield function(item)

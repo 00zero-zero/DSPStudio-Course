@@ -1,4 +1,4 @@
-"""Bounded-memory centered FIR decimation along the temporal axis."""
+"""采用有界缓存的时间轴中心 FIR 滤波与抽取。"""
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +13,7 @@ def reflect(index: int, length: int) -> int:
 
 
 class TemporalDecimator:
-    """Only computes retained samples, with a memory/disk-backed circular window."""
+    """仅计算保留帧，使用内存或磁盘支持的环形缓存。"""
 
     def __init__(self, kernel: np.ndarray, factor: int, budget: int, path: Path, method="FIR", variance=0.0):
         self.kernel = kernel
@@ -69,7 +69,7 @@ class TemporalDecimator:
             self.center+=self.factor
             return center,output
         if self.method in ("Median","Wiener"):
-            # Process the window in bounded column tiles, not a full copied video cube.
+            # 按有限大小的列块处理时间窗口，避免复制整个视频数据块。
             flat=self.storage.reshape(self.capacity,-1)
             output=np.empty(flat.shape[1],dtype=np.float32)
             tile=max(1,self.budget//max(1,4*self.capacity*3))
@@ -85,7 +85,7 @@ class TemporalDecimator:
             return center,output.reshape(self.storage.shape[1:])
         self.weights.fill(0)
         np.add.at(self.weights, slots, self.kernel)
-        # Fold repeated edge samples into their weights, then perform one native reduction.
+        # 将重复的边界采样合并到对应权重中，再一次性完成加权求和。
         output = np.einsum("t,t...->...", self.weights[:valid], self.storage[:valid], optimize=False)
         self.center += self.factor
         return center, output
@@ -105,7 +105,7 @@ class TemporalDecimator:
             yield self._emit(self.index + 1)
 
     def process_frames(self, frames):
-        """Process consecutive frames and flush the final window."""
+        """按顺序处理连续视频帧，并在输入结束时计算剩余边界帧。"""
         for frame in frames:
             yield from self.push(frame)
         yield from self.finish()

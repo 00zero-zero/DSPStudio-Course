@@ -1,4 +1,4 @@
-"""Timestamp-aware streaming decoder and encoder."""
+"""支持时间戳对齐的流式视频解码与编码。"""
 from fractions import Fraction
 from pathlib import Path
 
@@ -41,7 +41,7 @@ def frame_rgb(frame, rotation: int | None = None) -> np.ndarray:
 
 
 def uniform_frames(path: Path | str, rate: Fraction, *, threads: int | None = None):
-    """Nearest timestamp resampling onto a uniform grid, including VFR inputs."""
+    """按最近时间戳重采样到均匀时间网格，支持可变帧率视频。"""
     with av.open(str(path)) as container:
         stream = container.streams.video[0]
         stream.thread_type = "AUTO"
@@ -108,7 +108,7 @@ class VideoWriter:
 
 
 class PreviewReader:
-    """One decoder per stream; advance incrementally or seek to a requested time."""
+    """每个视频流使用一个解码器，顺序解码或跳转到指定时间。"""
 
     def __init__(self, path: str):
         self.container = av.open(path)

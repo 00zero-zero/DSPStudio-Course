@@ -49,7 +49,7 @@ def _export(root, plt):
     output = root / "figures"
     output.mkdir(exist_ok=True)
     colors = ("#317795", "#b7734e", "#39836a")
-    # Compare at an actual retained output instant.
+    # 选择实际保留的输出帧时刻进行对比。
     index = summary["output_frames"] // 2
     t = index / summary["output_fps"]
     a, b = PreviewReader(source["path"]), PreviewReader(str(root / "processed.mp4"))

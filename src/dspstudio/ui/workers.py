@@ -1,4 +1,4 @@
-"""Bounded GUI workers; media delivery uses a single latest-frame mailbox."""
+"""图形界面后台任务；视频预览仅保留最新一帧待显示数据。"""
 from contextlib import ExitStack
 from threading import Condition, Event
 from pathlib import Path
@@ -83,7 +83,7 @@ class Playback(QThread):
             self.condition.notify()
 
     def take_latest(self):
-        """GUI thread consumes the most recent decoded frame; old frames are replaced."""
+        """界面线程读取最新解码帧，尚未显示的旧帧将被替换。"""
         with self.condition:
             data = self.latest
             self.latest = None

@@ -1,1 +1,1 @@
-"""Qt desktop interface."""
+"""基于 Qt 的桌面图形界面。"""

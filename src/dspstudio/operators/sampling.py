@@ -1,4 +1,4 @@
-"""Separable multirate DSP, generalized from the course project's 2D core."""
+"""可分离的多速率数字滤波与降采样算法。"""
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -84,7 +84,7 @@ def design(name: str, factor: int, rp: float = 1.0, rs: float = 40.0) -> Filter:
                    "Blackman": "blackman", "Kaiser": ("kaiser", beta)}
         if name == "Equiripple":
             dp, ds = 1 - 10 ** (-rp / 20), 10 ** (-rs / 20)
-            # Use the Kaiser estimate as the starting order, increasing only if needed.
+            # 使用 Kaiser 窗估计的阶数作为起点，仅在必要时提高阶数。
             for count in range(taps, taps * 2 + 1, 2):
                 try:
                     candidate = signal.remez(count, [0, fp, fs, 0.5], [1, 0],
@@ -108,7 +108,7 @@ def design(name: str, factor: int, rp: float = 1.0, rs: float = 40.0) -> Filter:
 
 
 def polyphase(values: np.ndarray, kernel: np.ndarray, factor: int, axis: int) -> np.ndarray:
-    """Output-only FIR decimation, aligned to indices 0, M, 2M, ..."""
+    """仅计算需要保留的 FIR 抽取结果，对齐索引 0、M、2M 等。"""
     radius = len(kernel) // 2
     lead = (-radius) % factor
     phased = np.pad(kernel, (lead, 0)) if lead else kernel
@@ -122,8 +122,8 @@ def polyphase(values: np.ndarray, kernel: np.ndarray, factor: int, axis: int) ->
 
 def decimate(values: np.ndarray, factors: tuple[int, ...], axes: tuple[int, ...],
              method: str) -> np.ndarray:
-    """Apply the same operator to arbitrary sampled axes, never to color."""
-    # Reduce the largest dimensions first; ties favor contiguous spatial rows.
+    """沿指定的采样轴执行同一种处理，不对颜色通道进行抽取。"""
+    # 优先缩减抽取倍数较大的维度，倍数相同时优先处理连续的空间行。
     for axis, factor in sorted(zip(axes, factors, strict=True), key=lambda pair: (pair[1], pair[0]), reverse=True):
         values = design(method, factor).decimate_axis(values, axis, factor)
     return np.ascontiguousarray(values, dtype=np.float32)

@@ -1,1 +1,1 @@
-"""Digital signal processing routines for video frames."""
+"""视频帧的数字信号处理算法。"""

@@ -1,4 +1,4 @@
-"""Sampling parameters, video metadata and experiment settings."""
+"""采样参数、视频信息与实验配置。"""
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path
@@ -20,7 +20,7 @@ TIME_DENOISERS = ("None", "Mean", "Gaussian", "Median", "Wiener", "Motion compen
 
 @dataclass(frozen=True, slots=True)
 class SamplingAxis:
-    """A uniform axis; spacing is expressed in unit, not frequency units."""
+    """均匀采样轴；采样间隔使用对应的空间或时间单位，而不是频率单位。"""
 
     name: str
     spacing: float

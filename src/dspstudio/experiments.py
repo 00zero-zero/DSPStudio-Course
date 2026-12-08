@@ -1,4 +1,4 @@
-"""Reproducible paired comparisons with identical source and random seeds."""
+"""使用相同视频素材和随机种子进行可复现的对照实验。"""
 import csv
 from dataclasses import replace
 from pathlib import Path
@@ -40,7 +40,7 @@ def compare(source: str, directory: str, base: Experiment | None = None) -> list
 
 
 def sweep(source, directory, grid, progress=lambda *_:None, cancel=None):
-    """Cartesian parameter sweep using the same runner, retaining actual measurements."""
+    """复用统一的视频处理流程，遍历参数组合并记录实测结果。"""
     import itertools
     import json
     from dataclasses import replace
@@ -74,7 +74,7 @@ def sweep(source, directory, grid, progress=lambda *_:None, cancel=None):
     (root/"grid.json").write_text(json.dumps(grid,ensure_ascii=False,indent=2),encoding="utf8")
     finite=[r for r in rows if r["output_psnr"] is not None]
     comparable=[r for r in rows if r["output_mse"] is not None]
-    # Sort by increasing time; retain strictly improving quality.
+    # 按耗时从小到大排序，仅保留质量进一步改善的实验。
     frontier=[];best=np.inf
     for r in sorted(comparable,key=lambda r:(r["elapsed_seconds"],r["output_mse"])):
         if r["output_mse"]<best:

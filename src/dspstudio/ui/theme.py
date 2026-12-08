@@ -1,4 +1,4 @@
-"""Visual tokens and Qt theme for the scientific desktop workbench."""
+"""桌面软件的颜色、字体及 Qt 界面主题。"""
 import os
 from pathlib import Path
 
@@ -37,7 +37,7 @@ def configure(app,light=False):
     app.setPalette(palette)
     family = "Microsoft YaHei"
     if family not in QFontDatabase.families():
-        # Offscreen Windows sessions may not discover the system font database.
+        # Windows 无界面运行时可能无法识别系统字体库。
         font = Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "msyh.ttc"
         if font.is_file():
             index = QFontDatabase.addApplicationFont(str(font))

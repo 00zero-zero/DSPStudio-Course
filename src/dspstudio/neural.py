@@ -1,4 +1,4 @@
-"""Optional trainable residual CNN. Import torch only when requested."""
+"""可选的残差卷积神经网络，仅在使用时导入 PyTorch。"""
 from pathlib import Path
 from functools import lru_cache
 from collections import defaultdict
@@ -39,7 +39,7 @@ def _load_model(path, modified, memory_mib):
     model.to(device).eval()
 
     def infer(frame: np.ndarray) -> np.ndarray:
-        # Local tiles with an exact three-pixel receptive-field halo avoid full-frame activations.
+        # 每个图块保留感受野所需的 3 像素边缘，避免存储整帧的中间特征。
         result = np.empty_like(frame)
         halo, tile = 3, 256
         groups=defaultdict(list)
@@ -51,7 +51,7 @@ def _load_model(path, modified, memory_mib):
                 groups[(hy-sy,hx-sx)].append((y,x,ey,ex,sy,sx,hy,hx))
         with torch.inference_mode():
             for (h,w),positions in groups.items():
-                # Bound the estimated activation working set; batch equal-size tiles only.
+                # 限制中间特征的预计内存占用，仅将尺寸相同的图块合并为一批。
                 tile_bytes=h*w*4*(3+2*checkpoint["channels"]+3)
                 batch=max(1,(memory_mib*2**20)//max(1,4*tile_bytes))
                 for start in range(0,len(positions),batch):
@@ -68,7 +68,7 @@ def _load_model(path, modified, memory_mib):
 
 def train(source: str, destination: str, epochs: int = 5, patches: int = 512,
           sigma: float = 0.08, seed: int = 2026, channels: int = 16) -> dict:
-    """Learn from clean source patches and validate on a disjoint temporal holdout."""
+    """使用原始视频图块训练，并用时间上互不重叠的留出帧进行验证。"""
     import json
     import torch
     from torch.utils.data import DataLoader, TensorDataset
@@ -85,7 +85,7 @@ def train(source: str, destination: str, epochs: int = 5, patches: int = 512,
     split = max(1, int(0.8 * expected))
     groups = ([], [])
     limits = (patches, max(32, patches // 4))
-    # Reservoir sample patches without retaining the full source video.
+    # 使用蓄水池采样提取训练图块，无需将整个原始视频保存在内存中。
     seen = [0, 0]
     for i, raw in uniform_frames(source, info.rate):
         g = int(i >= split)

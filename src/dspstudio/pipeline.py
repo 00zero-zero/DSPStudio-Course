@@ -1,4 +1,4 @@
-"""Video processing pipeline: decoding, filtering, sampling and output."""
+"""视频处理流程：解码、滤波、采样与结果保存。"""
 import shutil
 import tempfile
 import time
@@ -18,7 +18,7 @@ from .video import inspect, uniform_frames
 
 
 def create_temporal_filters(config, kernel, work):
-    """Create temporal denoising and anti-aliasing filters."""
+    """创建时间去噪滤波器与时间抗混叠抽取器。"""
     if config.time_denoiser == "None":
         time_kernel = np.ones(1, dtype=np.float32)
     elif config.time_denoiser == "Gaussian":
@@ -34,7 +34,7 @@ def create_temporal_filters(config, kernel, work):
 
 def process(source: Path | str, destination: Path | str, config: Experiment,
             progress=lambda done, total: None, cancel: Event | None = None) -> dict:
-    """Run a video experiment and save its results."""
+    """执行一次视频处理实验并保存结果。"""
     info = inspect(source)
     target = Path(destination).resolve()
     if target.exists():
@@ -89,7 +89,7 @@ def process(source: Path | str, destination: Path | str, config: Experiment,
                 finally:
                     iterator.close()
 
-            # Each stage consumes a stream; only the temporal operators retain a window.
+            # 各阶段逐帧处理，时间滤波器保留所需的邻域窗口。
             jobs = ordered_map(processor.prepare, frames(), plan.workers)
 
             def prepared():

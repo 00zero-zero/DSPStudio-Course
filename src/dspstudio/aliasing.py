@@ -1,4 +1,4 @@
-"""Controlled sinusoidal experiments distinguish alias suppression from reconstruction error."""
+"""通过可控的正弦信号实验，区分混叠抑制效果与重建误差。"""
 import csv
 import json
 from pathlib import Path
@@ -24,7 +24,7 @@ def measure(directory: str | Path, factor: int = 4, rate: float = 60.0):
         filt = design(method, factor)
         direct = values[::factor]
         filtered = filt.decimate_axis(values, 0, factor)
-        # Exclude finite-record edge transients. Regress on the exact alias frequency.
+        # 排除有限长度信号边缘的滤波瞬态，按实际混叠频率拟合幅值。
         trim = (filt.order + factor - 1) // factor + 1
         t = n[::factor][trim:-trim] / input_rate
         basis = np.column_stack((np.sin(2 * np.pi * alias * t), np.cos(2 * np.pi * alias * t)))

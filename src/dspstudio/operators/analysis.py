@@ -1,4 +1,4 @@
-"""Spectral axes, energy metrics and luminance statistics."""
+"""频率坐标、质量指标与亮度统计。"""
 import numpy as np
 from scipy import fft, ndimage
 
@@ -44,7 +44,7 @@ def _smooth(values):
 
 
 class ReferenceMetrics:
-    """Reuse full-reference signal energy and luminance moments across comparisons."""
+    """在多次质量评价中复用参考信号的能量和亮度统计量。"""
 
     __slots__ = ("reference", "ssim", "power", "moments")
 

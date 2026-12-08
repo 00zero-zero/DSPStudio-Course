@@ -1,4 +1,4 @@
-"""Spatial restoration operators."""
+"""空间域和频域图像去噪算法。"""
 from functools import lru_cache
 
 import numpy as np
@@ -85,8 +85,8 @@ def denoise(rgb: np.ndarray, config: Experiment, neural=None) -> np.ndarray:
                 variance = config.strength ** 2
             if variance == 0:
                 return rgb
-            # The PSD smoothing remains periodic on the full frequency lattice.
-            # Hermitian symmetry reconstructs its real-valued missing half, not a second FFT.
+            # 在完整频率网格上进行周期边界的功率谱平滑。
+            # 利用共轭对称性补齐实值功率谱的另一半，无需再次执行 FFT。
             power = np.abs(transformed)
             np.square(power, out=power)
             power /= height * width

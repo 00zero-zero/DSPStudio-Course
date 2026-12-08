@@ -1,4 +1,4 @@
-"""Reproducible signal degradation on a sampled RGB frame."""
+"""向 RGB 图像添加可复现的人工噪声。"""
 from functools import lru_cache
 
 import numpy as np

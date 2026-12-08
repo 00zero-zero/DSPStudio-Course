@@ -1,4 +1,4 @@
-"""Single-frame normalization, noise injection, denoising and sampling."""
+"""单帧图像的归一化、加噪、去噪与空间降采样。"""
 import numpy as np
 
 from .amplitude import normalize

@@ -1,4 +1,4 @@
-"""Frame processing and full-reference quality metrics."""
+"""单帧图像处理与全参考质量评价。"""
 from dataclasses import dataclass
 
 import numpy as np
@@ -20,7 +20,7 @@ class PreparedFrame:
 
 
 class FrameProcessor:
-    """Process frames using a fixed experiment configuration."""
+    """使用固定的实验配置处理视频帧。"""
 
     def __init__(self, info: VideoInfo, config: Experiment, spatial_direct,
                  temporal_active, neural, check_cancel):
@@ -49,7 +49,7 @@ class FrameProcessor:
         row = None
         reference_metrics = None
         if self.identity and self.spatial_direct:
-            # Read only the retained spatial lattice rather than expanding all RGB.
+            # 直接读取降采样后需要保留的像素，避免转换整张 RGB 图像。
             samples = normalize(raw[::spatial, ::spatial])
             noisy_metrics = filtered_metrics = identical_metrics(config.compute_ssim)
         else:

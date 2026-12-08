@@ -1,4 +1,4 @@
-"""Chinese presentation vocabulary; internal experiment identifiers stay stable."""
+"""中文显示术语；保持内部实验参数标识不变。"""
 ALGORITHMS = {
     "None": "无", "Direct": "直接抽取", "Ideal": "理想低通",
     "Mean": "均值滤波", "Gaussian": "高斯", "Rectangular": "矩形窗",
@@ -29,7 +29,7 @@ def algorithm_label(key: str) -> str:
 
 
 def chart_font():
-    """Use installed CJK fonts; never redistribute font binaries."""
+    """使用系统已安装的中文字体，不随项目分发字体文件。"""
     from matplotlib import font_manager
     import os
     from pathlib import Path

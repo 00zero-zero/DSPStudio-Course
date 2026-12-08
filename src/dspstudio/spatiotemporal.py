@@ -1,4 +1,4 @@
-"""Bounded three-dimensional spectral analysis on aligned video ROIs."""
+"""对齐视频感兴趣区域，进行有界的三维时空频谱分析。"""
 from itertools import islice
 from pathlib import Path
 import json
@@ -36,8 +36,8 @@ def _project(values, rate, spacing):
         shape[axis] = len(window)
         values *= window.reshape(shape)
     normalizer = float(np.prod([w.sum(dtype=np.float64) for w in windows]))
-    # Hermitian symmetry permits exact maximum projections from half the 3D spectrum.
-    # Reconstruct only the two projected planes, never the missing 3D half.
+    # 利用共轭对称性，从三维半频谱准确计算最大值投影。
+    # 只恢复两个投影平面，无需补齐完整的三维频谱。
     nt, ny, nx = values.shape
     transformed = fft.rfftn(values)
     magnitude = np.abs(transformed)
@@ -60,7 +60,7 @@ def _project(values, rate, spacing):
 
 def analyze(directory: str | Path, frames: int = 128, roi: int = 96,
             start_seconds: float = 0.0):
-    """Measure a bounded 3D FFT, projecting magnitude over the omitted axis."""
+    """计算有限时空区域的三维 FFT，并沿省略的轴进行幅值最大值投影。"""
     root = Path(directory)
     summary = json.loads((root / "summary.json").read_text(encoding="utf-8"))
     source, result = summary["source"]["path"], root / "processed.mp4"
@@ -71,7 +71,7 @@ def analyze(directory: str | Path, frames: int = 128, roi: int = 96,
     first_out = min(round(start_seconds * float(original_info.rate) / mt),
                     max(0, summary["output_frames"] - 2))
     first = first_out * mt
-    # Choose exactly the same physical image region on both sample lattices.
+    # 在两种采样网格上选择完全相同的实际图像区域。
     w = min(result_info.width, max(1, roi // ms))
     h = min(result_info.height, max(1, roi // ms))
     x, y = (result_info.width - w) // 2, (result_info.height - h) // 2

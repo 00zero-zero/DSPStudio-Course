@@ -1,4 +1,4 @@
-"""Desktop laboratory with shared playback and experiment controls."""
+"""桌面实验主窗口，提供同步视频播放与实验控制。"""
 import json
 import sys
 import time
@@ -797,7 +797,7 @@ class Studio(QMainWindow):
             self.preview_frames[i] = image
             self.preview_items[i].setImage(image, autoLevels=False, levels=(0,255))
             if image.shape != self.preview_shapes[i]:
-                # Both images share the original field of view and pan/zoom coordinates.
+                # 两幅图像使用相同的原始视野以及平移、缩放坐标。
                 self.preview_items[i].setRect(QRectF(0,0,self.info.width,self.info.height))
                 self.preview_shapes[i] = image.shape
                 if i == 0:
@@ -834,7 +834,7 @@ class Studio(QMainWindow):
         image=item.image
         if not (0<=x<image.shape[1] and 0<=y<image.shape[0]):return
         position=widget.getPlotItem().vb.mapSceneToView(event.scenePos())
-        # Small local frequency neighborhood; no full-image scan on clicks.
+        # 点击频谱时仅搜索局部频率邻域，不遍历整张图像。
         region=image[max(0,y-2):y+3,max(0,x-2):x+3]
         self.spectrum_readout.setText(f"水平 {position.x():.4f}，垂直 {position.y():.4f} 周期/原始像素；"
                                       f"幅值 {image[y,x]:.2f} dB；邻域峰值 {region.max():.2f} dB")

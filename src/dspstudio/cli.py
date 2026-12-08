@@ -1,4 +1,4 @@
-"""Command line entry point. With no subcommand, launch the desktop laboratory."""
+"""命令行入口；未指定子命令时启动图形界面。"""
 import argparse
 import json
 from pathlib import Path

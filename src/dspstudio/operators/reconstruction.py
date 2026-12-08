@@ -1,4 +1,4 @@
-"""Spatial reconstruction on the original sample lattice."""
+"""将降采样图像插值重建到原始像素网格。"""
 from functools import lru_cache
 
 import numpy as np
@@ -15,7 +15,7 @@ def interpolation_axis(length: int, samples: int, factor: int):
 
 
 def reconstruct(values: np.ndarray, shape: tuple[int, int], factor: int, method: str = "Linear") -> np.ndarray:
-    """Separable linear interpolation on the original sample lattice, O(HWC)."""
+    """在原始采样网格上执行可分离线性插值，时间复杂度为 O(HWC)。"""
     if factor == 1:
         return values
     if method in ("Nearest", "Cubic"):
@@ -51,7 +51,7 @@ def reconstruct(values: np.ndarray, shape: tuple[int, int], factor: int, method:
 
 @lru_cache(maxsize=32)
 def sinc_axis(length, samples, factor, radius):
-    """Windowed sinc interpolation on the physical sampling lattice."""
+    """在实际采样坐标上执行加窗 sinc 插值。"""
     x=np.arange(length,dtype=np.float64)/factor
     indices=np.floor(x).astype(np.intp)[:,None]+np.arange(1-radius,radius+1)
     d=x[:,None]-indices
