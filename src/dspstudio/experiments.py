@@ -7,7 +7,7 @@ from .model import Experiment
 from .pipeline import process
 
 
-def compare(source: str, directory: str, base: Experiment | None = None) -> list[dict]:
+def compare(source: str, directory: str, base: Experiment | None = None, *, progress=lambda *_: None, cancel=None) -> list[dict]:
     root = Path(directory)
     root.mkdir(parents=True, exist_ok=False)
     base = base or Experiment(compute_ssim=True)
@@ -25,9 +25,12 @@ def compare(source: str, directory: str, base: Experiment | None = None) -> list
         ("periodic_notch", replace(base, noise="Periodic", denoiser="Notch")),
     ]
     rows = []
-    for name, config in configurations:
+    for index, (name, config) in enumerate(configurations):
         print(f"Running {name}", flush=True)
-        result = process(source, root / name, config)
+        result = process(source, root / name, config,
+                         progress=lambda done, total: progress(index*100 + int(100*done/max(1,total)), len(configurations)*100),
+                         cancel=cancel)
+        progress((index+1)*100, len(configurations)*100)
         rows.append({"experiment": name, "frames": result["output_frames"],
                      "fps": result["output_fps"], "width": result["output_width"],
                      "height": result["output_height"], "elapsed_seconds": result["elapsed_seconds"],

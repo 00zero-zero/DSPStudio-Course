@@ -76,7 +76,7 @@ def uniform_frames(path: Path | str, rate: Fraction, *, threads: int | None = No
 
 
 class VideoWriter:
-    def __init__(self, path: Path, width: int, height: int, rate: Fraction, *, threads: int | None = None):
+    def __init__(self, path: Path, width: int, height: int, rate: Fraction, *, threads: int | None = None, timestamped=False):
         self.container = av.open(str(path), "w")
         self.stream = self.container.add_stream("libx264", rate=rate)
         self.stream.width, self.stream.height = width, height
@@ -84,13 +84,18 @@ class VideoWriter:
         self.stream.options = {"crf": "16", "preset": "fast"}
         if threads is not None:
             self.stream.codec_context.thread_count = threads
+        self.timestamped = timestamped
+        self.last_pts = -1
+        if timestamped:
+            self.stream.codec_context.time_base = Fraction(1, 1000000)
         self.rate = rate
         self.index = 0
 
-    def write(self, rgb: np.ndarray) -> None:
+    def write(self, rgb: np.ndarray, *, timestamp=None) -> None:
         frame = av.VideoFrame.from_ndarray(np.ascontiguousarray(rgb, dtype=np.uint8), format="rgb24")
-        frame.pts = self.index
-        frame.time_base = 1 / self.rate
+        frame.pts = max(self.last_pts + 1, round(timestamp * 1000000)) if self.timestamped else self.index
+        self.last_pts = frame.pts
+        frame.time_base = Fraction(1, 1000000) if self.timestamped else 1 / self.rate
         for packet in self.stream.encode(frame):
             self.container.mux(packet)
         self.index += 1

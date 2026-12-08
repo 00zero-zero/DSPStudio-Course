@@ -137,9 +137,28 @@ class Studio(QMainWindow):
         splitter.addWidget(self.build_workspace())
         splitter.setSizes([335, 1100])
         root.addWidget(splitter, 1)
-        self.setCentralWidget(central)
+        from .realtime import RealtimeView
+        self.channels = QTabWidget()
+        self.realtime = RealtimeView(self)
+        self.channels.addTab(self.realtime, "实时处理")
+        self.channels.addTab(central, "离线处理")
+        self.channels.setCurrentIndex(1)
+        self.channels.currentChanged.connect(self.channel_changed)
+        self.realtime.import_requested.connect(self.import_capture)
+        self.setCentralWidget(self.channels)
         self.statusBar().showMessage("就绪")
         self.refresh_parameters()
+
+    def channel_changed(self, index):
+        if index == 0:
+            self.pause()
+
+    def import_capture(self, path):
+        if self.job or self.aux:
+            self.statusBar().showMessage("请等待当前离线实验完成。")
+            return
+        if self.set_source(path):
+            self.channels.setCurrentIndex(1)
 
     def build_header(self):
         top = QHBoxLayout()
@@ -154,6 +173,8 @@ class Studio(QMainWindow):
         self.open_button.clicked.connect(self.open_source)
         self.demo_button = QPushButton("生成演示")
         self.demo_button.clicked.connect(self.create_demo)
+        self.compare_button = QPushButton("标准对照")
+        self.compare_button.clicked.connect(self.standard_comparison)
         self.load_button = QPushButton("打开实验")
         self.load_button.clicked.connect(self.open_result)
         self.export_button = QPushButton("保存截图")
@@ -169,7 +190,7 @@ class Studio(QMainWindow):
         self.presentation_button.clicked.connect(self.toggle_presentation)
         self.fullscreen_shortcut=QShortcut(QKeySequence("F11"),self)
         self.fullscreen_shortcut.activated.connect(self.toggle_presentation)
-        for button in (self.open_button, self.demo_button, self.load_button, self.export_button, self.report_button, self.folder_button, self.theme_button, self.presentation_button):
+        for button in (self.open_button, self.demo_button, self.compare_button, self.load_button, self.export_button, self.report_button, self.folder_button, self.theme_button, self.presentation_button):
             top.addWidget(button)
 
         self.source_label = QLabel("请选择本地视频，开始数字信号处理实验。")
@@ -711,7 +732,21 @@ class Studio(QMainWindow):
             urls = event.mimeData().urls()
             if len(urls) == 1 and urls[0].isLocalFile():
                 if self.set_source(urls[0].toLocalFile()):
+                    self.channels.setCurrentIndex(1)
                     event.acceptProposedAction()
+
+    def standard_comparison(self):
+        if self.job or self.aux or not self.source:
+            self.statusBar().showMessage("请先导入视频并结束当前实验。")
+            return
+        folder = QFileDialog.getExistingDirectory(self, "选择对照实验保存目录", str(Path.cwd()))
+        if not folder:
+            return
+        from ..experiments import compare
+        destination = Path(folder) / datetime.now().strftime("comparison-%Y%m%d-%H%M%S-%f")
+        source = self.source
+        self.start_task(lambda cancel, progress: compare(source, destination, progress=progress, cancel=cancel),
+                        lambda _: QDesktopServices.openUrl(QUrl.fromLocalFile(str(destination))), cancellable=True)
 
     def open_source(self):
         path, _ = QFileDialog.getOpenFileName(self, "打开视频", str(Path(self.source).parent if self.source else Path.cwd() / "assets"), "视频文件 (*.mp4 *.mkv *.avi *.mov *.webm *.m4v);;所有文件 (*)")
@@ -1174,6 +1209,7 @@ class Studio(QMainWindow):
             self.grab().save(path, "PNG")
 
     def closeEvent(self, event: QCloseEvent):
+        self.realtime.shutdown()
         self.stop_playback()
         for worker in tuple(self.retired_playback):
             worker.stop()

@@ -158,3 +158,144 @@ class Playback(QThread):
                 stopped = self.stopping
             if not stopped:
                 self.failed.emit(f"{type(exc).__name__}: {exc}")
+
+
+class LiveWorker(QThread):
+    """预览只保留最新待处理帧；录制队列不覆盖任何已接收帧。"""
+    frame_ready = Signal()
+    failed = Signal(str)
+    recording_finished = Signal(object)
+
+    def __init__(self):
+        super().__init__()
+        from collections import deque
+        self.condition = Condition()
+        self.queue = deque()
+        self.bytes = 0
+        self.skipped = self.processed = self.outputs = self.display_skipped = 0
+        self.latest = None
+        self.pending_notification = False
+        self.stopping = False
+        self.reason = "正常结束"
+
+    def submit(self, frame, config, recording):
+        with self.condition:
+            if self.stopping:
+                return False
+            if recording is None and self.queue and self.queue[-1][0] is not None and self.queue[-1][2] is None:
+                old, _, _ = self.queue.pop()
+                self.bytes -= old.rgb.nbytes
+                self.skipped += 1
+            if recording is not None and self.bytes + frame.rgb.nbytes > config.memory_mib * 2**20:
+                return False
+            self.queue.append((frame, config, recording))
+            self.bytes += frame.rgb.nbytes
+            self.condition.notify()
+            return True
+
+    def end_recording(self):
+        with self.condition:
+            self.queue.append((None, None, None))
+            self.condition.notify()
+
+    def stop(self, reason="正常结束"):
+        with self.condition:
+            self.stopping = True
+            self.reason = reason
+            self.condition.notify()
+
+    def take_latest(self):
+        with self.condition:
+            value, self.latest = self.latest, None
+            self.pending_notification = False
+            return value
+
+    def publish(self, data):
+        with self.condition:
+            if self.latest is not None:
+                self.display_skipped += 1
+            self.latest = data
+            notify = not self.pending_notification
+            self.pending_notification = True
+        if notify:
+            self.frame_ready.emit()
+
+    def run(self):
+        from time import perf_counter
+        from ..realtime import LiveProcessor, LiveRecording, spectrum
+
+        processor = recording = None
+        spec = config = None
+        previous = -1
+        last_spectrum = 0.0
+        last_spectra = None
+
+        def emit(output):
+            nonlocal last_spectrum, last_spectra
+            frame, rgb, metrics = output
+            if recording is not None:
+                recording.output(frame, rgb, metrics)
+            self.outputs += 1
+            now = perf_counter()
+            if now - last_spectrum >= 0.15 or last_spectra is None:
+                last_spectra = (spectrum(frame.rgb, 1), spectrum(rgb, config.spatial_factor))
+                last_spectrum = now
+            self.publish((frame.rgb, rgb, last_spectra, metrics, now - frame.arrival))
+
+        def flush():
+            nonlocal processor
+            if processor is not None:
+                try:
+                    for output in processor.finish():
+                        emit(output)
+                finally:
+                    processor.close()
+                    processor = None
+
+        def close_recording(reason):
+            nonlocal recording
+            if recording is not None:
+                current, recording = recording, None
+                current.close(reason)
+                self.recording_finished.emit(current.directory)
+
+        try:
+            while True:
+                with self.condition:
+                    self.condition.wait_for(lambda: self.queue or self.stopping)
+                    if not self.queue:
+                        break
+                    frame, settings, target = self.queue.popleft()
+                    if frame is not None:
+                        self.bytes -= frame.rgb.nbytes
+                if frame is None:
+                    flush()
+                    close_recording("正常结束")
+                    spec = config = None
+                    previous = -1
+                    continue
+                if target != spec or settings != config or frame.index != previous + 1:
+                    flush()
+                    if target != spec:
+                        close_recording("正常结束")
+                        spec = target
+                    config = settings
+                    processor = LiveProcessor(config)
+                    last_spectra = None
+                if spec is not None and recording is None:
+                    recording = LiveRecording(spec, frame, config)
+                if recording is not None:
+                    recording.input(frame, config)
+                self.processed += 1
+                previous = frame.index
+                for output in processor.push(frame):
+                    emit(output)
+            flush()
+            close_recording(self.reason)
+        except Exception as exc:
+            if processor is not None:
+                processor.close()
+            try:
+                close_recording(f"处理失败：{exc}")
+            finally:
+                self.failed.emit(f"{type(exc).__name__}: {exc}")
