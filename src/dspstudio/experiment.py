@@ -1,4 +1,4 @@
-"""Experiment semantics: per-frame mapping and full-reference observations."""
+"""Frame processing and full-reference quality metrics."""
 from dataclasses import dataclass
 
 import numpy as np
@@ -19,8 +19,8 @@ class PreparedFrame:
     noisy: np.ndarray | None = None
 
 
-class FrameMapping:
-    """Fixed experiment parameters, shared by the ordered frame evaluator."""
+class FrameProcessor:
+    """Process frames using a fixed experiment configuration."""
 
     def __init__(self, info: VideoInfo, config: Experiment, spatial_direct,
                  temporal_active, neural, check_cancel):

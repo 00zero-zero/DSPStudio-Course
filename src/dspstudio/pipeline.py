@@ -1,4 +1,4 @@
-"""The experiment mapping graph: source -> space -> time -> observations."""
+"""Video processing pipeline: decoding, filtering, sampling and output."""
 import shutil
 import tempfile
 import time
@@ -10,15 +10,15 @@ import numpy as np
 
 from .model import Experiment
 from .execution import Cancelled, ExecutionPlan, ordered_map
-from .experiment import FrameMapping
+from .experiment import FrameProcessor
 from .operators.sampling import design, gaussian_kernel
 from .operators.temporal import TemporalDecimator
 from .results import ResultWriter
 from .video import inspect, uniform_frames
 
 
-def temporal_mapping(config, kernel, work):
-    """Construct the time-restoration and anti-alias/decimation operators."""
+def create_temporal_filters(config, kernel, work):
+    """Create temporal denoising and anti-aliasing filters."""
     if config.time_denoiser == "None":
         time_kernel = np.ones(1, dtype=np.float32)
     elif config.time_denoiser == "Gaussian":
@@ -34,7 +34,7 @@ def temporal_mapping(config, kernel, work):
 
 def process(source: Path | str, destination: Path | str, config: Experiment,
             progress=lambda done, total: None, cancel: Event | None = None) -> dict:
-    """Evaluate one experiment, keeping the same frame order and numerical operators."""
+    """Run a video experiment and save its results."""
     info = inspect(source)
     target = Path(destination).resolve()
     if target.exists():
@@ -64,17 +64,17 @@ def process(source: Path | str, destination: Path | str, config: Experiment,
 
     target.parent.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=".dspstudio-", dir=target.parent))
-    time_filter, decimator = temporal_mapping(config, kernel, work)
+    time_filter, decimator = create_temporal_filters(config, kernel, work)
 
     try:
         neural = None
         if config.denoiser == "Neural":
             from .neural import load_model
             neural = load_model(config.model, config.memory_mib)
-        mapping = FrameMapping(info, config, spatial_design.kind == "direct",
+        processor = FrameProcessor(info, config, spatial_design.kind == "direct",
                                temporal_active, neural, check_cancel)
         with ExitStack() as stack:
-            output = ResultWriter(stack, work, info, config, mapping, plan, width, height, check_cancel)
+            output = ResultWriter(stack, work, info, config, processor, plan, width, height, check_cancel)
 
             def frames():
                 nonlocal n_input
@@ -90,7 +90,7 @@ def process(source: Path | str, destination: Path | str, config: Experiment,
                     iterator.close()
 
             # Each stage consumes a stream; only the temporal operators retain a window.
-            jobs = ordered_map(mapping.prepare, frames(), plan.workers)
+            jobs = ordered_map(processor.prepare, frames(), plan.workers)
 
             def prepared():
                 for item in jobs:
@@ -102,8 +102,8 @@ def process(source: Path | str, destination: Path | str, config: Experiment,
             try:
                 if temporal_active:
                     spatial_frames = (item.samples for item in prepared())
-                    restored = time_filter.transform(spatial_frames)
-                    sampled = decimator.transform(frame for _, frame in restored)
+                    restored = time_filter.process_frames(spatial_frames)
+                    sampled = decimator.process_frames(frame for _, frame in restored)
                     for index, frame in sampled:
                         output.emit(index, frame)
                 else:

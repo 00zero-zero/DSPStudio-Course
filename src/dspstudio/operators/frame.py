@@ -1,4 +1,4 @@
-"""The single-frame mapping: normalize, degrade, restore, sample."""
+"""Single-frame normalization, noise injection, denoising and sampling."""
 import numpy as np
 
 from .amplitude import normalize

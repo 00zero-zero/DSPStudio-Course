@@ -1,4 +1,4 @@
-"""Domain structures: sampling coordinates, video metadata and experiment parameters."""
+"""Sampling parameters, video metadata and experiment settings."""
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 from pathlib import Path

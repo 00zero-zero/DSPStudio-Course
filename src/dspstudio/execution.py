@@ -1,4 +1,4 @@
-"""Resource-aware, ordered evaluation of independent frame mappings."""
+"""Bounded parallel frame processing with ordered output."""
 import os
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor

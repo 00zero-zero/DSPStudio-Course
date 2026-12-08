@@ -388,19 +388,19 @@ flowchart TD
     I --> J
 ~~~
 
-[源码阅读图与数学映射](docs/architecture.md)
+[项目代码说明](docs/architecture.md)
 
 | 模块 | 职责 |
 |---|---|
 | model.py | 采样坐标、视频元数据与实验参数结构 |
-| operators/ | 幅值、加噪、去噪、采样、重建、时间变换与分析映射 |
-| experiment.py | 单帧实验映射与全参考评价 |
-| pipeline.py | 实验映射组合与生命周期 |
-| execution.py | 有界保序并行求值与资源分配 |
+| operators/ | 幅值处理、加噪、去噪、采样、重建与频谱分析 |
+| experiment.py | 单帧图像处理与质量评价 |
+| pipeline.py | 视频处理流程与实验管理 |
+| execution.py | 并行处理、线程管理与缓存预算 |
 | results.py | 观测统计、编码及实验结果持久化 |
 | video.py | 时间戳对齐、视频解码与编码 |
 | spatiotemporal.py / theory.py | 联合时空频谱与滤波理论分析 |
-| neural.py | 学习型残差映射与训练 |
+| neural.py | 神经网络去噪与训练 |
 | experiments.py / aliasing.py / demo.py | 批量实验、混叠实验与信号生成 |
 | reporting.py / word_report.py | 图表与报告表示 |
 | presentation.py / ui/ | 显示术语、组件树及事件驱动交互 |

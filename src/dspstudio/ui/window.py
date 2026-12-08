@@ -1162,7 +1162,7 @@ class Studio(QMainWindow):
         for key, value in result["metrics"].items():
             lines.append(f"  {metric_label(key)}: {value:.5g}" if value is not None else
                          f"  {metric_label(key)}: 未定义或误差为零")
-        lines.extend(["", "指标在编码前计算；空间输出插值对齐原始网格。", "按标称帧率将时间戳映射至均匀网格，再进行时间抽取。", "", str(directory)])
+        lines.extend(["", "指标在编码前计算；空间输出插值对齐原始网格。", "按标称帧率对齐视频时间戳，再进行时间抽取。", "", str(directory)])
         self.summary_label.setText("\n".join(lines))
         self.start_preview()
         self.show_cube()

@@ -1,1 +1,1 @@
-"""Numerical mappings on sampled signals, independent of the GUI and codec."""
+"""Digital signal processing routines for video frames."""

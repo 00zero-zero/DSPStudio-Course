@@ -15,8 +15,8 @@ from .video import VideoWriter
 class ResultWriter:
     """Accumulate observations and encode retained frames without retaining a video cube."""
 
-    def __init__(self, stack, work, info, config, mapping, plan, width, height, check_cancel):
-        self.work, self.info, self.config, self.mapping = work, info, config, mapping
+    def __init__(self, stack, work, info, config, processor, plan, width, height, check_cancel):
+        self.work, self.info, self.config, self.processor = work, info, config, processor
         self.width, self.height, self.check_cancel = width, height, check_cancel
         self.original_trace, self.result_trace = [], []
         self.pending, self.sums, self.counts = {}, {}, {}
@@ -26,7 +26,7 @@ class ResultWriter:
         self.quant_counts = np.zeros(64, dtype=np.int64)
         rate = info.rate / config.temporal_factor
         self.writer = stack.enter_context(VideoWriter(work/"processed.mp4", width, height, rate, threads=plan.codec_threads))
-        self.noisy_writer = (None if mapping.unchanged else stack.enter_context(
+        self.noisy_writer = (None if processor.unchanged else stack.enter_context(
             VideoWriter(work/"noisy.mp4", info.width, info.height, rate, threads=plan.codec_threads)))
         keys = ["mse", "psnr", "snr"] + (["ssim"] if config.compute_ssim else [])
         self.fields = ["frame", "time_s"] + [f"{stage}_{key}" for stage in ("noisy", "denoised", "output") for key in keys]
@@ -42,7 +42,7 @@ class ResultWriter:
     def observe_prepared(self, item):
         if self.noisy_writer is not None and item.noisy is not None:
             self.noisy_writer.write(to_uint8(item.noisy))
-        if self.mapping.temporal_active and item.row is not None:
+        if self.processor.temporal_active and item.row is not None:
             self.pending[item.index] = (item.reference, item.row)
 
     def emit(self, index, frame, row=None):
@@ -58,7 +58,7 @@ class ResultWriter:
             self.quant_n+=error.size
         if row is None:
             reference, row = self.pending.pop(index)
-            output = self.mapping.measure_output(ReferenceMetrics(normalize(reference), config.compute_ssim), frame)
+            output = self.processor.measure_output(ReferenceMetrics(normalize(reference), config.compute_ssim), frame)
             row.update({f"output_{k}": value for k, value in output.items()})
         self.table.writerow(row)
         for key in self.fields[2:]:
@@ -81,7 +81,7 @@ class ResultWriter:
         quant_n, quant_error, quant_power = self.quant_n, self.quant_error, self.quant_power
         quant_edges, quant_counts = self.quant_edges, self.quant_counts
         sums, counts, fields = self.sums, self.counts, self.fields
-        n_output, unchanged = self.n_output, self.mapping.unchanged
+        n_output, unchanged = self.n_output, self.processor.unchanged
         if not n_input:
             raise ValueError("视频中没有可解码帧。")
         if quant_n:
