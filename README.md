@@ -100,7 +100,7 @@ uv run --locked --extra neural dspstudio
 
 ## 四、实验素材
 
-本地素材目录建议为 assets/。已经选取六段具有明确来源和许可证的猫咪视频，包含走动、舔毛、饮水、玩耍、互动和跳跃等不同运动模式，总时长约 133.54 秒，原始帧率为 24–30 FPS。原始视频不纳入 Git 仓库。
+本地素材目录建议为 assets/。已经选取六段具有明确来源和许可证的猫咪视频，包含走动、舔毛、饮水、玩耍、互动和跳跃等不同运动模式，总时长约 133.54 秒，原始帧率为 24–30 FPS。六段原始视频可从 [猫咪视频素材 Release](https://github.com/00zero-zero/DSPStudio-Course/releases/tag/cat-samples) 下载，保存至 `assets/cats/`。视频不进入 Git 历史。
 
 | 素材 | 主要分析内容 |
 |---|---|
